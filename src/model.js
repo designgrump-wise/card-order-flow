@@ -74,3 +74,27 @@ export function reducer(s, action) {
   }
 }
 
+
+// Large Mobile artwork. CardThumbnail resolves the corresponding medium asset.
+export function cardImage(art) {
+  if (art === 'physical') return '/wise-card-physical.png'
+  if (art === 'yellow') return '/wise-card-biz-digital-yellow.png'
+  return '/wise-card-personal-digital-' + art + '.png'
+}
+
+export function accountCards(cards) {
+  return cards.map(card => ({
+    type: card.physical ? 'physical' : 'digital',
+    lastFour: card.id,
+    image: cardImage(card.art),
+    accountNameKey: card.source === 0 ? 'home.currentAccount' : accounts[card.source],
+    accountSubPageType: ['account', 'disneyland', 'credit', 'joint-account', 'shared-spending-account', 'young-explorer-account'][card.source],
+    needsActivation: card.physical && !card.active,
+  }))
+}
+
+export function orderEntry(state, initialStep) {
+  const request = state.page === 'digital' || state.page === 'design'
+  if (!initialStep && request) return state
+  return reducer(state, { type: 'start', page: initialStep === 'card-type-digital' ? 'digital' : 'design' })
+}
