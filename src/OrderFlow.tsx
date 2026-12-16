@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, type Dispatch } from 'react'
-import { Button, Field, Input, List, ListItem } from '@transferwise/components'
+import { Button, CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
 import { CardWise, ChevronDown, Limit } from '@transferwise/icons'
 import { BottomSheet } from '../components/BottomSheet'
 import { CardThumbnail } from '../components/CardThumbnail'
@@ -82,14 +82,16 @@ function Delivery({ draft, dispatch }: Props) {
   return (
     <div className="order-fields">
       <h1 className="np-text-title-screen">Where shall we send your card?</h1>
-      <KeyValueRow label="Name on your card" value={draft.name} action={edit('name')} />
-      <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} action={edit('address')} />
-      <SheetSelect<string> variant="sheet" name="delivery" label="Delivery method"
-        options={shipping.map(({ name, price }, index) => ({
-          title: name + ' · ' + (price ? money(price) : 'Free'), value: String(index),
-        }))}
-        value={String(draft.shipping)}
-        onChange={value => dispatch({ type: 'edit', values: { shipping: Number(value) } })} />
+      <CardContainer spotlight="active">
+        <KeyValueRow label="Name on your card" value={draft.name} action={edit('name')} />
+        <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} action={edit('address')} />
+        <SheetSelect<string> variant="sheet" name="delivery" label="Delivery method"
+          options={shipping.map(({ name, price }, index) => ({
+            title: name + ' · ' + (price ? money(price) : 'Free'), value: String(index),
+          }))}
+          value={String(draft.shipping)}
+          onChange={value => dispatch({ type: 'edit', values: { shipping: Number(value) } })} />
+      </CardContainer>
     </div>
   )
 }
