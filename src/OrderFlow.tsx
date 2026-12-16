@@ -82,7 +82,7 @@ function Delivery({ draft, dispatch }: Props) {
   return (
     <div className="order-fields">
       <h1 className="np-text-title-screen">Where shall we send your card?</h1>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card">
         <KeyValueRow label="Name on your card" value={draft.name} action={edit('name')} />
         <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} action={edit('address')} />
         <SheetSelect<string> variant="sheet" name="delivery" label="Delivery method"
@@ -102,16 +102,20 @@ function Review({ draft }: { draft: Draft }) {
   return (
     <div className="order-fields">
       <h1 className="np-text-title-screen">Review</h1>
-      <List>
-        <ListItem title={design.name} subtitle={draft.replacing ? 'Replacement physical card' : 'Physical card'}
-          media={<CardThumbnail image={cardImage(design.art)} />} />
-      </List>
-      <KeyValueRow label="Name on your card" value={draft.name} />
-      <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} />
-      <KeyValueRow layout="inline" strongValue label="Spending from" value={accounts[draft.source]} />
-      <KeyValueRow layout="inline" strongValue label="Physical card" value={money(design.price)} />
-      <KeyValueRow layout="inline" strongValue label={method.name} value={method.price ? money(method.price) : 'Free'} />
-      <KeyValueRow layout="inline" sum label="Total" value={money(total(draft))} />
+      <CardContainer className="order-card">
+        <List>
+          <ListItem title={design.name} subtitle={draft.replacing ? 'Replacement physical card' : 'Physical card'}
+            media={<CardThumbnail image={cardImage(design.art)} />} />
+        </List>
+        <KeyValueRow label="Name on your card" value={draft.name} />
+        <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} />
+        <div className="order-fields">
+          <KeyValueRow layout="inline" strongValue label="Spending from" value={accounts[draft.source]} />
+          <KeyValueRow layout="inline" strongValue label="Physical card" value={money(design.price)} />
+          <KeyValueRow layout="inline" strongValue label={method.name} value={method.price ? money(method.price) : 'Free'} />
+          <KeyValueRow layout="inline" sum label="Total" value={money(total(draft))} />
+        </div>
+      </CardContainer>
     </div>
   )
 }

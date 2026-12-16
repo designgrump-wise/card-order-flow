@@ -15,6 +15,17 @@
   margin: 0 0 var(--size-8);
 }
 
+/* Both cards start with a ListItem. Its 12px top padding completes the 16px inset. */
+.order-fields > .order-card {
+  padding: var(--size-4) var(--size-16) var(--size-16);
+}
+
+/* The address row supplies 12px below it. Let the card own the bottom inset. */
+.order-card > .form-group,
+.order-card > .order-fields {
+  margin-block: var(--size-4) 0;
+}
+
 .order-scenarios {
   position: fixed;
   inset-block-start: var(--size-16);
