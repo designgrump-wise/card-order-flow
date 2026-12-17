@@ -2,12 +2,12 @@
   "name": "card-order-flow",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=18.17" },
+  "engines": { "node": "24.x || 26.x" },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/serve.mjs",
-    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/mobile.mjs dev",
+    "start": "npm run dev",
+    "build": "node scripts/mobile.mjs build",
+    "preview": "node scripts/mobile.mjs preview",
     "test": "node --test tests/*.test.js"
   }
 }
-

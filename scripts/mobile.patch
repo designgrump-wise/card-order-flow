@@ -1,0 +1,466 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 203072b..ad0a93d 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,3 +1,6 @@
++import { CardSession } from './cardOrder/Session';
++import { CardSheets } from './cardOrder/Management';
++import { OrderFlow } from './cardOrder/OrderFlow';
+ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+ import { SnackbarProvider, Loader } from '@transferwise/components';
+ import { Agentation } from 'agentation';
+@@ -227,8 +230,11 @@ function stateToPath(navItem: string, subPage: SubPage, ctx: PathContext): strin
+  * as on web.
+  */
+ function keptSearch(): string {
+-  const mode = new URLSearchParams(window.location.search).get('mode');
+-  return mode === null ? '' : `?mode=${encodeURIComponent(mode)}`;
++  const params = new URLSearchParams(window.location.search);
++  const kept = new URLSearchParams();
++  if (params.has('mode')) kept.set('mode', params.get('mode')!);
++  if (params.get('profile') === 'existing') kept.set('profile', 'existing');
++  return kept.size ? '?' + kept : '';
+ }
+ 
+ // ── App ─────────────────────────────────────────────────────────────────────
+@@ -1654,7 +1660,9 @@ function AppInner() {
+           )}
+         </>
+       )}
+-      {activeFlow.type === 'card-order' && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
++      {activeFlow.type === 'card-order' && accountType === 'personal' && !activeFlow.step?.endsWith('-info') &&
++        <OrderFlow initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
++      {activeFlow.type === 'card-order' && (accountType !== 'personal' || activeFlow.step?.endsWith('-info')) && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
+       {activeFlow.type === 'scan' && (
+         <ScanFlow onClose={handleCloseFlow} />
+       )}
+@@ -1832,6 +1840,7 @@ function AppInner() {
+     <SnackbarProvider timeout={2750}>
+       <RouteNavigationContext.Provider value={routeNavigation}>
+         <FlagScreen {...flagLocation} view="app" original={prototype} />
++        {accountType === 'personal' && <CardSheets />}
+       </RouteNavigationContext.Provider>
+     </SnackbarProvider>
+   );
+@@ -1849,7 +1858,7 @@ function App() {
+                   <PageActionsProvider>
+                     <DiscreetModeProvider>
+                       <ShareSheetProvider>
+-                        <AppInner />
++                        <CardSession><AppInner /></CardSession>
+                       </ShareSheetProvider>
+                     </DiscreetModeProvider>
+                   </PageActionsProvider>
+diff --git a/src/DeviceFrame.tsx b/src/DeviceFrame.tsx
+index b02694c..104c1b1 100644
+--- a/src/DeviceFrame.tsx
++++ b/src/DeviceFrame.tsx
+@@ -419,6 +419,7 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+   const sharedFlags = new URLSearchParams(window.location.search).get('flags');
+   const entry = new URL(pagePath, window.location.origin);
+   entry.searchParams.set('mode', 'app');
++  if (new URLSearchParams(location.search).get('profile') === 'existing') entry.searchParams.set('profile', 'existing');
+   const appSrc = entry.pathname + entry.search + acctParam + datasetParam;
+   const GALLERY_SCALE = 0.55;
+   const galleryScale = showAllScreens ? GALLERY_SCALE : singleScale;
+@@ -553,6 +554,12 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+           />
+         )}
+       </PanelEntranceReady.Provider>
++      {!showAllScreens && !controlsHidden && accountType === 'personal' && (
++        <div className="order-scenarios" role="group" aria-label="Restart card order preview">
++          <Button v2 size="sm" priority="secondary-neutral" onClick={() => location.assign('/home')}>First card</Button>
++          <Button v2 size="sm" priority="secondary-neutral" onClick={() => location.assign('/cards?profile=existing')}>Existing cards</Button>
++        </div>
++      )}
+       <div className="df-gallery-scroll">
+         {/* Main / current screen */}
+         <div className="df-gallery-item">
+diff --git a/src/components/success/SuccessScreen.tsx b/src/components/success/SuccessScreen.tsx
+index 9078ece..2f012b6 100644
+--- a/src/components/success/SuccessScreen.tsx
++++ b/src/components/success/SuccessScreen.tsx
+@@ -19,7 +19,7 @@
+  * - Art preload: `SuccessArtPreload` (below) warms the art's chunks, model and lights before the push, so the art is drawn
+  *   on the push's first frames rather than after a network load (18N-24).
+  */
+-import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
++import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+ import { SuccessWaiting } from './SuccessWaiting';
+ import { Button } from '@transferwise/components';
+ import { Illustration3D, type Illustration3DNames } from '@wise/art';
+@@ -35,8 +35,8 @@ export function successTheme(accountType?: AccountType): string {
+ }
+ 
+ type Props = {
+-  /** An `@wise/art` 3D illustration name. */
+-  illustration: Illustration3DNames;
++  /** A 3D illustration name, or the static Wise illustration supplied by the card order design. */
++  illustration: Illustration3DNames | ReactElement;
+   title: string;
+   body?: ReactNode;
+   /** Content under the body that only some outcomes have (the payment link's link line and share actions). */
+@@ -64,7 +64,9 @@ export const SuccessScreen = memo(function SuccessScreen({ illustration, title,
+   return (
+     <div className={`success-screen ${successTheme(accountType)}${waiting ? ' success-screen--waiting' : ''}`} data-success-screen>
+       <div className="success-screen__column">
+-        <div className="success-screen__art"><SuccessArt name={illustration} /></div>
++        <div className="success-screen__art">
++          {typeof illustration === 'string' ? <SuccessArt name={illustration} /> : illustration}
++        </div>
+         <h1 className="success-screen__title np-display np-text-display-medium">{title}</h1>
+         {body != null && <div className="success-screen__body np-text-body-large">{body}</div>}
+         {extra != null && <div className="success-screen__extra">{extra}</div>}
+diff --git a/src/hooks/useAccountRegistry.ts b/src/hooks/useAccountRegistry.ts
+index f0a43ac..a23154d 100644
+--- a/src/hooks/useAccountRegistry.ts
++++ b/src/hooks/useAccountRegistry.ts
+@@ -1,3 +1,4 @@
++import { useSessionCards } from '../cardOrder/Session';
+ import { useMemo } from 'react';
+ import {
+   getAccountBySubPageType,
+@@ -59,7 +60,10 @@ export type { AccountCard };
+ export function useAllCards(accountType: AccountType): AccountCard[] {
+   const { dataset } = useDataset();
+   const accounts = useVisibleAccounts(accountType);
+-  return useMemo(() => selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType]);
++  const session = useSessionCards();
++  return useMemo(() => accountType === 'personal' && session
++    ? session
++    : selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType, session]);
+ }
+ 
+ /** The cards this team member holds (`selectMemberCards` over the dataset's cards): the customer's own, or the ones that name the member as holder. */
+diff --git a/src/main.tsx b/src/main.tsx
+index 66f0076..e3ef560 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -92,6 +92,11 @@ function Root() {
+   );
+ }
+ 
++// Keep the standalone preview's existing-cards link in the frame and on a phone.
++if (location.pathname === '/' && new URLSearchParams(location.search).get('profile') === 'existing') {
++  history.replaceState(history.state, '', '/cards' + location.search);
++}
++
+ void loadFlagModules().then(() => {
+   createRoot(document.getElementById('root')!).render(
+     <StrictMode>
+diff --git a/src/pages/Cards.tsx b/src/pages/Cards.tsx
+index b18f727..e167389 100644
+--- a/src/pages/Cards.tsx
++++ b/src/pages/Cards.tsx
+@@ -1,3 +1,4 @@
++import { useOrder } from '../cardOrder/Session';
+ import { useState, useContext, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+ import { Button, CircularButton, Header, ListItem, Nudge } from '@transferwise/components';
+ import { Illustration, Illustration3D } from '@wise/art';
+@@ -176,13 +177,21 @@ function CardCarousel({ cards, selectedIndex, onSelect, hasQr }: { cards: CardIn
+   );
+ }
+ 
+-function CardActions() {
++function CardActions({ card }: { card?: CardInfo }) {
++  const { state, dispatch, show } = useOrder();
++  const index = state.cards.findIndex(c => c.id === card?.lastFour);
++  const active = state.cards[index];
++  const freeze = () => {
++    if (!active) return;
++    dispatch({ type: 'focus', index });
++    dispatch({ type: 'updateCard', values: { frozen: !active.frozen } });
++  };
+   const { t } = useLanguage();
+   return (
+     <div className="cards-page__actions">
+-      <CircularButton icon={<Dial size={24} />} priority="primary">{t('cards.showPin')}</CircularButton>
+-      <CircularButton icon={<CardWise size={24} />} priority="primary">{t('cards.cardDetails')}</CircularButton>
+-      <CircularButton icon={<Freeze size={24} />} priority="primary">{t('cards.freezeCard')}</CircularButton>
++      {(!active || active.physical) && <CircularButton icon={<Dial size={24} />} priority="primary" onClick={active ? () => show('pin', active.id) : undefined}>{t('cards.showPin')}</CircularButton>}
++      <CircularButton icon={<CardWise size={24} />} priority="primary" onClick={active ? () => show('details', active.id) : undefined}>{t('cards.cardDetails')}</CircularButton>
++      <CircularButton icon={<Freeze size={24} />} priority="primary" onClick={freeze}>{active?.frozen ? 'Unfreeze card' : t('cards.freezeCard')}</CircularButton>
+     </div>
+   );
+ }
+@@ -288,7 +297,8 @@ function QrPageContent({ onScan }: { onScan?: () => void }) {
+   );
+ }
+ 
+-function ManageCardSection({ card }: { card: CardInfo }) {
++function ManageCardSection({ card, personal }: { card: CardInfo; personal: boolean }) {
++  const { show } = useOrder();
+   const { t } = useLanguage();
+   const routes = useRouteNavigation();
+   const items: { icon: React.ReactNode; label: string; onClick?: () => void }[] = [
+@@ -302,8 +312,8 @@ function ManageCardSection({ card }: { card: CardInfo }) {
+     { icon: <Cog size={24} />, label: t('cards.cardControls') },
+     { icon: <PadlockUnlocked size={24} />, label: t('cards.unblockPin') },
+     { icon: <Edit size={24} />, label: t('cards.editCard') },
+-    { icon: <Limit size={24} />, label: t('cards.spendingLimits'), onClick: () => routes?.navigate('card-limits') },
+-    { icon: <CardWise size={24} />, label: t('cards.replaceCard') },
++    { icon: <Limit size={24} />, label: t('cards.spendingLimits'), onClick: () => personal ? show('limits', card.lastFour) : routes?.navigate('card-limits') },
++    ...(!personal || card.type === 'physical' ? [{ icon: <CardWise size={24} />, label: t('cards.replaceCard'), onClick: personal ? () => show('replace', card.lastFour) : undefined }] : []),
+   ];
+   items.push({ icon: <Bin size={24} />, label: t('cards.deleteCard') });
+ 
+@@ -380,14 +390,19 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+       cardCount: accountCards.filter((_, cardIndex) => cardIndex % a.participants.length === i).length,
+     }));
+   });
+-  const [selectedIndex, setSelectedIndex] = useState(1); // Start on first real card (after QR)
++  // A new first card resets the carousel before its first layout measurement.
++  const newest = cards[0]?.lastFour;
++  const [selection, select] = useState({ newest, index: 1 });
++  const selectedIndex = selection.newest === newest ? selection.index : 1;
++  const setSelectedIndex = useCallback((index: number) => select({ newest, index }), [newest]);
+   // No haptic here: the carousel's own gesture handlers fire iOS's one selection haptic per card change
+   // (CardCarouselView.swift:353); a second on the state change doubled it (platform G4).
+ 
+   // The "Card" pill opens the order flow. The page registers it (usePageActions) so the bar needn't know the route.
+   // No cards means no pill (iOS draws none: `cards-tab/UK-business-active/00`). The team tab keeps it (iOS 27.2 / 9.125 team-cards-tab, light and dark).
+   const routes = useRouteNavigation();
+-  const openOrder = useCallback(() => routes?.navigate('card-types'), [routes]);
++  const { launch, start, show, state, dispatch } = useOrder();
++  const openOrder = useCallback(() => isBusiness ? routes?.navigate('card-types') : launch(), [routes, isBusiness, launch]);
+   const showOrderPill = cards.length > 0;
+   const orderPill = useMemo(() => (
+     showOrderPill
+@@ -402,6 +417,12 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+ 
+   const isQr = selectedIndex === 0;
+   const currentCard = !isQr ? cards[selectedIndex - 1] : null;
++  const sessionCard = !isBusiness && state.cards.find(c => c.id === currentCard?.lastFour);
++  useEffect(() => {
++    if (sessionCard && !state.sheet && state.cards[state.index]?.id !== sessionCard.id) {
++      dispatch({ type: 'focus', index: selectedIndex - 1 });
++    }
++  }, [sessionCard, dispatch, state.cards, state.index, state.sheet, selectedIndex]);
+   const showTeam = isBusiness && cardsTab === 'team';
+ 
+   /**
+@@ -435,7 +456,8 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+   const emptyFooter = (plain = false) => (
+     <FooterBar className={`cards-page__footer${plain ? ' cards-page__footer--plain' : ''}`}>
+       <Button v2 size="lg" priority="primary" block onClick={openOrder}>{t('cards.empty.cta')}</Button>
+-      <Button v2 size="lg" priority="secondary-neutral" block onClick={() => {}}>{t('cards.payWithQr')}</Button>
++      {isBusiness ? <Button v2 size="lg" priority="secondary-neutral" block onClick={() => {}}>{t('cards.payWithQr')}</Button>
++        : <Button v2 size="lg" priority="secondary-neutral" block onClick={() => start('digital')}>Get a digital card</Button>}
+     </FooterBar>
+   );
+ 
+@@ -487,7 +509,7 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+         <TeamCardsView participants={teamParticipants} />
+       ) : (
+         <>
+-          <CardCarousel cards={cards} selectedIndex={selectedIndex} onSelect={setSelectedIndex} hasQr />
++          <CardCarousel key={newest} cards={cards} selectedIndex={selectedIndex} onSelect={setSelectedIndex} hasQr />
+ 
+           {isQr ? (
+             <QrPageContent onScan={onScan} />
+@@ -509,10 +531,17 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+                 </p>
+               )}
+ 
+-              <CardActions />
+-              <WalletButton />
++              {sessionCard && sessionCard.label && <p className="np-text-body-large">{sessionCard.label}</p>}
++              {sessionCard && sessionCard.frozen && <p className="np-text-body-large-bold">Frozen</p>}
++              <CardActions card={isBusiness ? undefined : currentCard} />
++              {sessionCard && sessionCard.physical && !sessionCard.active && (
++                <Button v2 size="lg" priority="secondary-neutral" block onClick={() => show('activate', sessionCard.id)}>Activate your card</Button>
++              )}
++              {sessionCard && sessionCard.inWallet
++                ? <p className="np-text-body-large">Added to Apple Wallet</p>
++                : <WalletButton />}
+               {!isBusiness && <TeenPromo />}
+-              <ManageCardSection card={currentCard} />
++              <ManageCardSection card={currentCard} personal={!isBusiness} />
+             </>
+           ) : null}
+         </>
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 14f4b8a..3e605da 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -1,3 +1,5 @@
++import { useOrder } from '../cardOrder/Session';
++import { Section } from '../components/Section';
+ import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { Plus, RequestReceive, Send, Savings, Suitcase, Clock, Globe, Bank, CardWise, Cross, LocationMarker, Tags, SplitMoney, Team, Money, SimCard, Plane, ScanQrCode } from '@transferwise/icons';
+ import { jarIconFor } from '../flows/jars/jar-emoji';
+@@ -160,6 +162,7 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+   const formatAmount = useFormatAmount();
+   const txLabels = useTxLabels();
+   const routeNav = useRouteNavigation();
++  const order = useOrder();
+   const { dataset, runway } = useDataset();
+   // One rate table app-wide (DA-1): the same one the flows quote with.
+   const rates = useRates();
+@@ -392,6 +395,15 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+         )}
+       </section>
+ 
++      {!isBusiness && (
++        <Section title={allCards.length ? t('cards.title') : undefined}
++          action={allCards.length ? { label: 'Get new card', onClick: order.launch } : undefined}>
++          {allCards.length === 0
++            ? <Button v2 size="lg" block priority="primary" onClick={order.launch}>Add card</Button>
++            : <Button v2 size="md" block priority="secondary-neutral" onClick={() => onNavigate?.('Cards')}>View cards</Button>}
++        </Section>
++      )}
++
+       {/* Tasks — no section at all when the list is empty: an empty wrapper left ~24pt of space between
+           the dots and the next heading (forensic-H 27 Oct home-new-account-26oct) */}
+       {activeTasks.length > 0 && (
+diff --git a/src/pages/cards/order/CardArt.tsx b/src/pages/cards/order/CardArt.tsx
+index 4c0973d..08a7cc0 100644
+--- a/src/pages/cards/order/CardArt.tsx
++++ b/src/pages/cards/order/CardArt.tsx
+@@ -36,7 +36,7 @@ export type ArtStyle = CardStyle | 'PERSONAL_DIGITAL_GREEN' | 'PERSONAL_DIGITAL_
+ 
+ const SCHEME_LABEL: Record<CardScheme, TranslationKey> = { VISA: 'cardTypes.art.visa' };
+ 
+-export function CardVisualAsset({ cardStyle, cardScheme }: { cardStyle: ArtStyle; cardScheme?: CardScheme }) {
++export function CardVisualAsset({ cardStyle, cardScheme, image }: { image?: string; cardStyle: ArtStyle; cardScheme?: CardScheme }) {
+   const { t } = useLanguage();
+   const base = `${ASSETS_BASE_URL}/${cardStyle}`;
+   const scheme = cardScheme && `${base}/scheme_${cardScheme.toLowerCase()}`;
+@@ -45,7 +45,7 @@ export function CardVisualAsset({ cardStyle, cardScheme }: { cardStyle: ArtStyle
+     .join(', ');
+   return (
+     <div className="card-art" role="img" aria-label={label}>
+-      <img className="card-art__layer" src={`${base}/large@2x.png`} srcSet={`${base}/large@2x.png 2x, ${base}/large@3x.png 3x`} alt="" draggable={false} />
++      <img className="card-art__layer" src={image ?? `${base}/large@2x.png`} srcSet={image ? undefined : `${base}/large@2x.png 2x, ${base}/large@3x.png 3x`} alt="" draggable={false} />
+       {scheme && <img className="card-art__layer" src={`${scheme}@2x.png`} srcSet={`${scheme}@2x.png 2x, ${scheme}@3x.png 3x`} alt="" draggable={false} />}
+     </div>
+   );
+diff --git a/src/pages/cards/order/CardOrderPages.tsx b/src/pages/cards/order/CardOrderPages.tsx
+index d49b224..8e4fe06 100644
+--- a/src/pages/cards/order/CardOrderPages.tsx
++++ b/src/pages/cards/order/CardOrderPages.tsx
+@@ -194,9 +194,17 @@ const TILT_STEP = TILT_CARD_W - 80;
+  * (`TiltedCardCarouselLayout.swift:141-156`): the centred card at full scale, the others shrinking to 5/6
+  * one card-width away; only the selected card casts the four-layer shadow, fading in over 0.2s.
+  */
+-function TiltedCards({ cards, selected, onSelect }: { cards: { cardStyle: ArtStyle; cardScheme?: CardPromotion['cardScheme'] }[]; selected: number; onSelect: (i: number) => void }) {
++export function TiltedCards({ cards, selected, onSelect }: { cards: { image?: string; name?: string; cardStyle: ArtStyle; cardScheme?: CardPromotion['cardScheme'] }[]; selected: number; onSelect: (i: number) => void }) {
+   const rowRef = useRef<HTMLDivElement>(null);
+-  const [offset, setOffset] = useState(0);
++  const [offset, setOffset] = useState(selected * TILT_STEP);
++  useLayoutEffect(() => {
++    if (rowRef.current) rowRef.current.scrollLeft = selected * TILT_STEP;
++  }, []);
++  const choose = (index: number) => {
++    if (!rowRef.current) return;
++    rowRef.current.scrollLeft = index * TILT_STEP;
++    onSelect(index);
++  };
+   const onScroll = () => {
+     const el = rowRef.current;
+     if (!el) return;
+@@ -210,9 +218,17 @@ function TiltedCards({ cards, selected, onSelect }: { cards: { cardStyle: ArtSty
+         const dx = Math.abs(i * TILT_STEP - offset);
+         const scale = 1 - (1 / 6) * Math.min(dx / TILT_CARD_W, 1);
+         return (
+-          <div key={promotion.cardStyle} className="card-order__tilt-slot" style={{ transform: `scale(${scale})` }}>
++          <div key={promotion.image ?? promotion.cardStyle}
++            {...(promotion.name && cards.length > 1 ? {
++              role: 'button', tabIndex: 0, 'aria-label': promotion.name, 'aria-pressed': selected === i,
++              onClick: () => choose(i),
++              onKeyDown: (event: React.KeyboardEvent) => {
++                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(i); }
++              },
++            } : {})}
++            className="card-order__tilt-slot" style={{ transform: `scale(${scale})` }}>
+             <div className={`card-order__tilt${i === selected ? ' card-order__tilt--selected' : ''}`}>
+-              <CardVisualAsset cardStyle={promotion.cardStyle} cardScheme={promotion.cardScheme} />
++              <CardVisualAsset image={promotion.image} cardStyle={promotion.cardStyle} cardScheme={promotion.cardScheme} />
+             </div>
+           </div>
+         );
+@@ -226,7 +242,7 @@ function TiltedCards({ cards, selected, onSelect }: { cards: { cardStyle: ArtSty
+  * defaultBodyBold primary text on `background.overlay`, insets 4 vertical / componentDefault (16)
+  * horizontal, radius full (QA 27 Oct #5, #14: ours was Tag large, a shorter rounded rectangle).
+  */
+-function CardPromotionPill({ text }: { text: string }) {
++export function CardPromotionPill({ text }: { text: string }) {
+   if (!text) return null;
+   return <span className="np-text-body-default-bold card-order__fee-pill">{text}</span>;
+ }
+@@ -274,22 +290,7 @@ function DigitalDesignPage({ accountType, back, navigate }: RouteContext) {
+           <h2 className="np-text-title-subsection card-order__promo-title">{t('cardOrder.digitalDesign.name')}</h2>
+           <p className="np-text-body-default card-order__promo-subtitle">{t('cardOrder.digitalDesign.subtitle')}</p>
+           <CardPromotionPill text={m(['cardOrder.fee.free'])} />
+-          <div className="card-order__swatches" role="radiogroup" aria-label={t('cardOrder.digitalDesign.title')}>
+-            {swatches.map((style, i) => (
+-              <button
+-                key={style}
+-                type="button"
+-                role="radio"
+-                aria-checked={i === selected}
+-                aria-label={t('cardOrder.digitalDesign.swatch', { n: i + 1, total: swatches.length })}
+-                className={`card-order__swatch${i === selected ? ' card-order__swatch--on' : ''}`}
+-                onClick={() => setSelected(i)}
+-              >
+-                <img className="card-order__swatch-img" src={cardSwatchSrc(style)} alt="" draggable={false} />
+-                {i === selected && <span className="card-order__swatch-tick"><Check size={16} /></span>}
+-              </button>
+-            ))}
+-          </div>
++          <DesignSwatches swatches={swatches} selected={selected} setSelected={setSelected} />
+         </section>
+         <div className="card-order__terms" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}>
+           <Markdown className="np-text-body-default">{m(page.termsAndConditions)}</Markdown>
+@@ -335,11 +336,7 @@ function PhysicalDesignPage({ accountType, kind, back, navigate }: RouteContext
+         <TiltedCards cards={page.cards} selected={selected} onSelect={setSelected} />
+         {/* iOS's page control under a multi-design carousel (flows/cards/UK-personal-active/23oct-b6/03-physical:
+             Slider "page 1 of 2" 0,466,402,31; 8pt dots). Read-only here: the carousel itself pages. */}
+-        {page.cards.length > 1 && (
+-          <div className="card-order__dots" role="img" aria-label={t('cards.order.pageOf', { page: selected + 1, total: page.cards.length })}>
+-            {page.cards.map((c, i) => <span key={c.cardStyle} className={`card-order__dot${i === selected ? ' card-order__dot--on' : ''}`} />)}
+-          </div>
+-        )}
++        <DesignDots count={page.cards.length} selected={selected} />
+         <PromotionInfo key={promotion.cardStyle} promotion={promotion} />
+         <div className="card-order__terms" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}>
+           <Markdown className="np-text-body-default">{m(page.termsAndConditions)}</Markdown>
+@@ -448,3 +445,38 @@ export function CardInfoPage({ accountType, kind, back }: RouteContext & { kind:
+     </div>
+   );
+ }
++
++export function DesignSwatches({ swatches, selected, setSelected, images, labels }: {
++  swatches: ArtStyle[]; selected: number; setSelected: (index: number) => void; images?: string[]; labels?: string[];
++}) {
++  const { t } = useLanguage();
++  return (
++    <div className="card-order__swatches" role="radiogroup" aria-label={t('cardOrder.digitalDesign.title')}>
++      {swatches.map((style, i) => (
++        <button
++          key={style}
++          type="button"
++          role="radio"
++          aria-checked={i === selected}
++          aria-label={labels?.[i] ?? t('cardOrder.digitalDesign.swatch', { n: i + 1, total: swatches.length })}
++          className={`card-order__swatch${i === selected ? ' card-order__swatch--on' : ''}`}
++          onClick={() => setSelected(i)}
++        >
++          <img className="card-order__swatch-img" src={images?.[i] ?? cardSwatchSrc(style)} alt="" draggable={false} />
++          {i === selected && <span className="card-order__swatch-tick"><Check size={16} /></span>}
++        </button>
++      ))}
++    </div>
++  );
++}
++
++export function DesignDots({ count, selected }: { count: number; selected: number }) {
++  const { t } = useLanguage();
++  return <>
++    {count > 1 && (
++      <div className="card-order__dots" role="img" aria-label={t('cards.order.pageOf', { page: selected + 1, total: count })}>
++        {Array.from({ length: count }, (_, i) => <span key={i} className={`card-order__dot${i === selected ? ' card-order__dot--on' : ''}`} />)}
++      </div>
++    )}
++  </>;
++}

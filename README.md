@@ -1,36 +1,31 @@
 # Wise card order flow
 
-An interactive prototype of the [consumer mobile screens](https://www.figma.com/design/OpAXYmR1tYUPP9mWqVg2hp/Business-Card-Management--26?node-id=441-39296). Uses selected [Base Surfaces Mobile components](SOURCES.md) and fictional account data. All changes stay in memory. No payments or card orders leave the page.
+This repo runs the personal card-order prototype inside [Base Surfaces Mobile](https://github.com/transferwise/base-surfaces/tree/6f69bf639d825713b8ada90d6599bd70b8ff4a22/base-surfaces-mobile/mobile). It uses Mobile’s Home, Cards, device frame, navigation, card picker, sheets and theme. The form controls and buttons come from the Neptune packages installed by Base Surfaces.
 
-## Run locally
+Orders, replacements, addresses, limits and Apple Wallet additions are fictional. They live in the current page session. Reloading resets them. No payment or card order is submitted, and the preview never connects to Apple Wallet.
 
-Use Node.js 18.17 or newer. The runtime and mobile components are included in the checkout. No package downloads are needed.
+## Run the preview
+
+Use Node.js 24 or 26 with npm, Git, read access to `transferwise/base-surfaces` and access to Wise Artifactory. From the root of this repo run
 
 ```sh
 npm start
 ```
 
-Open [First card](http://127.0.0.1:3010/) or [Existing cards](http://127.0.0.1:3010/?profile=existing). To use another port, set `PORT`. Refresh after editing a source file.
+The first start fetches the pinned template and installs its locked Web and Mobile dependencies. Subsequent starts reuse the local cache. If you have a local Base Surfaces clone containing the pinned commit, you can run `BASE_SURFACES_DIR=/path/to/base-surfaces npm start`. This reads Git objects from that clone and leaves its working files alone.
 
-## Try the prototype
+Open [First card](http://127.0.0.1:3010/home) or [Existing cards](http://127.0.0.1:3010/cards?profile=existing). The two buttons beside the desktop frame restart those scenarios. Use the personal profile. The business profile retains the standard Base Surfaces flow. Set `PORT` to choose a different port.
 
-- On Home, select **Add card**. Swipe or tap a side card, choose a spending account, then edit the cardholder, address or delivery method. **Edit card** keeps your entries when you go back from review.
-- Select **I don’t want a physical card** for digital setup. With existing cards, use **Get new card** on Cards or **+** on Home. Pick a colour and try a name, an optional monthly limit and a spending source.
-- With existing cards, choose **Replace physical card**. Select the current or joint account. The replacement keeps that account.
-- After completion, open **Card details**. Switch scenarios with the desktop controls or tap **DD** on Home. Refreshing resets the demo.
+## Try the flow
 
-## Verify and build
+- From Home choose **Add card**. Swipe or tap a physical design. Change **Spending from** in the header. Continue to edit the name, address or delivery method. Review the price and use **Edit card** to revisit the design.
+- Choose **I don’t want a physical card** to set up a digital card. Select a colour, enter a name and try a monthly limit. A limit must be positive with up to two decimal places.
+- With existing cards, use **Get new card** on Home or the **Card +** pill on Cards. Choose **Replace physical card** and pick an account. A replacement keeps the selected card’s account.
+- Each order ends with a confirmation. **Back to home** keeps the new card. **Add to Apple Wallet** opens a preview for that card. Close it to return to the confirmation or choose **Add card** to see the simulated Wallet status on Cards.
+- On Cards, check the new card, details, activation, freeze and spending limits. Changes to the selected card stay in the session.
 
-```sh
-npm test
-npm run build
-```
+## Development
 
-Open `dist/index.html` directly in a current browser, or serve the contents of `dist/` as a static site. The build embeds scripts, fonts and artwork. Import maps must be supported. There are no external requests or API keys.
+`npm test` runs the order model and integration checks without installing the app. `npm run build` runs Mobile’s TypeScript check and Vite build. Use `npm run preview` to serve the resulting `dist/` over HTTP. The old single-file HTML export has been retired.
 
-## Design decisions
-
-All physical designs cost £4. Express delivery adds £4.99 and the optional standard delivery is free. Prices stay in GBP, and review shows the selected design. The two alternate design names, free delivery, editing sheets and simulated return to Cards fill gaps in the linked screens. Unrelated destinations are placeholders.
-
-The mobile components are a pinned subset of Base Surfaces. Card art, iconography and the Explore promotion differ in places from Figma. See [sources and adaptations](SOURCES.md).
-
+Edit the feature in `src/`. The dev server watches these files. Restart after changing `scripts/mobile.patch`. The generated checkout under `.base-surfaces/` is disposable. See [SOURCES.md](SOURCES.md) for the integration points and how to update the pin.

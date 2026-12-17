@@ -79,3 +79,30 @@ test('Back dismisses the sheet and returns to the originating tab',()=>{
   assert.equal(send('reset').cards.length,0)
 })
 
+for (const kind of ['physical', 'replacement', 'digital']) {
+  test(`${kind} confirmation keeps the order and only adds the new card to the demo wallet`, () => {
+    const send = session(true)
+    const digital = kind === 'digital'
+    send('start', { page: digital ? 'digital' : 'design', replace: kind === 'replacement' ? '7215' : undefined })
+    if (!digital) send('step', { page: 'review' })
+    const success = send('finish')
+    assert.equal(success.page, 'success')
+    assert.equal(success.stepMotion, 'push')
+    assert.equal(success.cards[0].physical, !digital)
+    assert.equal(!!success.draft.replacing, kind === 'replacement')
+    assert.equal(send('finish'), success)
+
+    const home = reducer(success, { type: 'back' })
+    assert.equal(home.page, 'home')
+    assert.equal(home.cards, success.cards)
+    assert.equal(reducer(home, { type: 'addToWallet' }), home)
+
+    const added = send('addToWallet')
+    assert.equal(added.page, 'cards')
+    assert.deepEqual(added.cards[0], { ...success.cards[0], inWallet: true })
+    assert.deepEqual(added.cards.slice(1), success.cards.slice(1))
+    assert.equal(send('addToWallet'), added)
+    assert.equal(success.cards[0].inWallet, undefined)
+  })
+}
+

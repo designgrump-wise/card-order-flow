@@ -25,11 +25,11 @@ export function initialState(existing=false) {
   ] : []
   const page = existing ? 'cards' : 'home'
   return {cards, index:0, details:defaultDetails, draft:freshDraft(defaultDetails), page, origin:page,
-    stepMotion:'none', sheet:null, menu:false, notice:'', nextId:4136}
+    stepMotion:'none', sheet:null, menu:false, nextId:4136}
 }
 export function reducer(s, action) {
   const {draft} = s
-  const close = {sheet:null,menu:false,notice:''}
+  const close = {sheet:null,menu:false}
   const go = (page,stepMotion='push') => ({...s,...close,page,stepMotion})
   switch (action.type) {
     case 'reset': return initialState(action.existing)
@@ -45,6 +45,7 @@ export function reducer(s, action) {
     case 'step': return go(action.page,action.motion)
     case 'back':
       if (s.sheet || s.menu) return {...s,...close}
+      if (s.page==='success') return go('home','none')
       if (s.page==='review') return go('delivery','pop')
       if (s.page==='delivery') return go('design','pop')
       if (s.page==='digital' && draft.fromPhysical) return go('design','pop')
@@ -64,13 +65,41 @@ export function reducer(s, action) {
         delivery:isPhysical ? shipping[draft.shipping].name : null,
         address:isPhysical ? [draft.street,draft.town,draft.postcode].join(', ') : null}
       const {name,street,town,postcode} = draft
-      return {...go('cards','none'), origin:'cards', nextId:s.nextId+1, index:0,
+      return {...go('success'), origin:'cards', nextId:s.nextId+1, index:0,
         details:isPhysical ? {name,street,town,postcode} : s.details,
-        cards:[card,...s.cards.filter(c=>c.id!==draft.replacing)],
-        notice:isPhysical ? (draft.replacing ? 'Replacement card ordered' : 'Physical card ordered') : 'Digital card ready'}
+        cards:[card,...s.cards.filter(c=>c.id!==draft.replacing)]}
+    }
+    case 'addToWallet': {
+      if (s.page!=='success') return s
+      const [ordered, ...others] = s.cards
+      return {...go('cards','none'),cards:[{...ordered,inWallet:true},...others]}
     }
     case 'updateCard': return {...s,...close,cards:s.cards.map((c,i)=>i===s.index?{...c,...action.values}:c)}
     default: return s
   }
 }
 
+
+// Large Mobile artwork. CardThumbnail resolves the corresponding medium asset.
+export function cardImage(art) {
+  if (art === 'physical') return '/wise-card-physical.png'
+  if (art === 'yellow') return '/wise-card-biz-digital-yellow.png'
+  return '/wise-card-personal-digital-' + art + '.png'
+}
+
+export function accountCards(cards) {
+  return cards.map(card => ({
+    type: card.physical ? 'physical' : 'digital',
+    lastFour: card.id,
+    image: cardImage(card.art),
+    accountNameKey: card.source === 0 ? 'home.currentAccount' : accounts[card.source],
+    accountSubPageType: ['account', 'disneyland', 'credit', 'joint-account', 'shared-spending-account', 'young-explorer-account'][card.source],
+    needsActivation: card.physical && !card.active,
+  }))
+}
+
+export function orderEntry(state, initialStep) {
+  const request = state.page === 'digital' || state.page === 'design'
+  if (!initialStep && request) return state
+  return reducer(state, { type: 'start', page: initialStep === 'card-type-digital' ? 'digital' : 'design' })
+}
