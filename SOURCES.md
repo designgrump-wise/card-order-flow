@@ -9,7 +9,9 @@
 | Card design | Mobile TiltedCards, CardVisualAsset and CardPromotionPill. DesignDots and DesignSwatches are extracted from the existing card order pages for reuse. |
 | Address, card name and limits | Neptune Field, Input, MoneyInput and Button with the Mobile GlassSwitch |
 | Choices and edit sheets | Mobile SheetSelect, BottomSheet, OptionRow and CardThumbnail with Neptune ListItem controls |
-| Review and feedback | Mobile KeyValueRow with the Send receipt layout, FooterBar and Neptune useSnackbar |
+| Delivery and review | Neptune CardContainer, Mobile KeyValueRow with the Send receipt layout and FooterBar |
+| Order confirmation | Mobile StepStack and SuccessScreen, the Wise Art check mark and Neptune buttons. The patch lets SuccessScreen accept the static illustration from Figma alongside its existing 3D option. |
+| Apple Wallet preview | Mobile BottomSheet and CardThumbnail. Adding a card only changes its status in this session. |
 
 ## Ownership
 

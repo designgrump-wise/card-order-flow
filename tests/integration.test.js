@@ -48,5 +48,7 @@ test('the ordering feature composes Mobile and Neptune controls without copies o
   }
   assert.match(code, /from '@transferwise\/components'/)
   assert.match(code, /from '@transferwise\/icons'/)
+  assert.match(code, /from '\.\.\/components\/success\/SuccessScreen'/)
+  assert.match(code, /from '@wise\/art'/)
   assert.doesNotMatch(readFileSync(new URL('Order.css', src), 'utf8'), /@font-face|#[a-f\d]{3,8}\b|--[\w-]+\s*:|!important|\.wds-/i)
 })

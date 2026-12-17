@@ -1,4 +1,4 @@
-/* Only the space between components belongs to the feature. */
+/* Layout for the Mobile and Neptune components in this flow. */
 .order-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -24,6 +24,44 @@
 .order-card > .form-group,
 .order-card > .order-fields {
   margin-block: var(--size-4) 0;
+}
+
+/* The three order confirmations share the same artwork position and two-action footer. */
+.order-flow .success-screen__column {
+  justify-content: flex-start;
+  padding: var(--chrome-edge-band) var(--size-32) var(--size-16);
+  overflow-wrap: anywhere;
+}
+
+.order-flow .success-screen__art {
+  flex: none;
+  margin-bottom: var(--size-8);
+}
+
+.order-success__check {
+  display: block;
+  width: 248px;
+  height: auto;
+}
+
+/* Figma uses 52/42.2 on a 393px phone. Keep “replacement” together on narrower phones. */
+.order-flow .success-screen__title {
+  font-size: min(var(--ios-display-size), 13.25vw);
+  line-height: 0.812;
+  text-wrap: balance;
+}
+
+.order-flow .success-screen__footer {
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--size-16);
+  padding-bottom: var(--standalone-bottom-controls, calc(var(--safe-bottom) + var(--size-16)));
+}
+
+@media (max-height: 819px) {
+  .order-flow .success-screen__column {
+    padding-top: var(--safe-top);
+  }
 }
 
 .order-scenarios {

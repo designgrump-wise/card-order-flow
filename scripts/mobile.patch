@@ -76,6 +76,41 @@ index b02694c..104c1b1 100644
        <div className="df-gallery-scroll">
          {/* Main / current screen */}
          <div className="df-gallery-item">
+diff --git a/src/components/success/SuccessScreen.tsx b/src/components/success/SuccessScreen.tsx
+index 9078ece..2f012b6 100644
+--- a/src/components/success/SuccessScreen.tsx
++++ b/src/components/success/SuccessScreen.tsx
+@@ -19,7 +19,7 @@
+  * - Art preload: `SuccessArtPreload` (below) warms the art's chunks, model and lights before the push, so the art is drawn
+  *   on the push's first frames rather than after a network load (18N-24).
+  */
+-import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
++import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+ import { SuccessWaiting } from './SuccessWaiting';
+ import { Button } from '@transferwise/components';
+ import { Illustration3D, type Illustration3DNames } from '@wise/art';
+@@ -35,8 +35,8 @@ export function successTheme(accountType?: AccountType): string {
+ }
+ 
+ type Props = {
+-  /** An `@wise/art` 3D illustration name. */
+-  illustration: Illustration3DNames;
++  /** A 3D illustration name, or the static Wise illustration supplied by the card order design. */
++  illustration: Illustration3DNames | ReactElement;
+   title: string;
+   body?: ReactNode;
+   /** Content under the body that only some outcomes have (the payment link's link line and share actions). */
+@@ -64,7 +64,9 @@ export const SuccessScreen = memo(function SuccessScreen({ illustration, title,
+   return (
+     <div className={`success-screen ${successTheme(accountType)}${waiting ? ' success-screen--waiting' : ''}`} data-success-screen>
+       <div className="success-screen__column">
+-        <div className="success-screen__art"><SuccessArt name={illustration} /></div>
++        <div className="success-screen__art">
++          {typeof illustration === 'string' ? <SuccessArt name={illustration} /> : illustration}
++        </div>
+         <h1 className="success-screen__title np-display np-text-display-medium">{title}</h1>
+         {body != null && <div className="success-screen__body np-text-body-large">{body}</div>}
+         {extra != null && <div className="success-screen__extra">{extra}</div>}
 diff --git a/src/hooks/useAccountRegistry.ts b/src/hooks/useAccountRegistry.ts
 index f0a43ac..a23154d 100644
 --- a/src/hooks/useAccountRegistry.ts
@@ -114,7 +149,7 @@ index 66f0076..e3ef560 100644
    createRoot(document.getElementById('root')!).render(
      <StrictMode>
 diff --git a/src/pages/Cards.tsx b/src/pages/Cards.tsx
-index b18f727..05add3e 100644
+index b18f727..e167389 100644
 --- a/src/pages/Cards.tsx
 +++ b/src/pages/Cards.tsx
 @@ -1,3 +1,4 @@
@@ -197,10 +232,10 @@ index b18f727..05add3e 100644
    const currentCard = !isQr ? cards[selectedIndex - 1] : null;
 +  const sessionCard = !isBusiness && state.cards.find(c => c.id === currentCard?.lastFour);
 +  useEffect(() => {
-+    if (sessionCard && !state.sheet && !state.notice && state.cards[state.index]?.id !== sessionCard.id) {
++    if (sessionCard && !state.sheet && state.cards[state.index]?.id !== sessionCard.id) {
 +      dispatch({ type: 'focus', index: selectedIndex - 1 });
 +    }
-+  }, [sessionCard, dispatch, state.cards, state.index, state.sheet, state.notice, selectedIndex]);
++  }, [sessionCard, dispatch, state.cards, state.index, state.sheet, selectedIndex]);
    const showTeam = isBusiness && cardsTab === 'team';
  
    /**
@@ -223,18 +258,21 @@ index b18f727..05add3e 100644
  
            {isQr ? (
              <QrPageContent onScan={onScan} />
-@@ -509,10 +531,15 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -509,10 +531,17 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
                  </p>
                )}
  
 -              <CardActions />
+-              <WalletButton />
 +              {sessionCard && sessionCard.label && <p className="np-text-body-large">{sessionCard.label}</p>}
 +              {sessionCard && sessionCard.frozen && <p className="np-text-body-large-bold">Frozen</p>}
 +              <CardActions card={isBusiness ? undefined : currentCard} />
 +              {sessionCard && sessionCard.physical && !sessionCard.active && (
 +                <Button v2 size="lg" priority="secondary-neutral" block onClick={() => show('activate', sessionCard.id)}>Activate your card</Button>
 +              )}
-               <WalletButton />
++              {sessionCard && sessionCard.inWallet
++                ? <p className="np-text-body-large">Added to Apple Wallet</p>
++                : <WalletButton />}
                {!isBusiness && <TeenPromo />}
 -              <ManageCardSection card={currentCard} />
 +              <ManageCardSection card={currentCard} personal={!isBusiness} />

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Button, List, ListItem, useSnackbar } from '@transferwise/components'
+import { useState } from 'react'
+import { Button, List, ListItem } from '@transferwise/components'
 import { CardWise, Limit } from '@transferwise/icons'
 import { BottomSheet } from '../components/BottomSheet'
 import { CardThumbnail } from '../components/CardThumbnail'
@@ -32,18 +32,11 @@ const titles: Partial<Record<Sheet, string>> = {
 
 export function CardSheets() {
   const { state, dispatch, start, show } = useOrder()
-  const { sheet, cards, index, notice } = state
+  const { sheet, cards, index } = state
   const card = cards[index]
   const physical = cards.filter(c => c.physical)
   const update = (values: Partial<Card>) => dispatch({ type: 'updateCard', values })
   const dismiss = () => dispatch({ type: 'dismiss' })
-
-  const snackbar = useSnackbar()
-  useEffect(() => {
-    if (!notice) return
-    snackbar({ text: notice })
-    dispatch({ type: 'dismiss' })
-  }, [notice, dispatch, snackbar])
 
   return (
     <>

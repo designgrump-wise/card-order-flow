@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, type Dispatch } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type Dispatch } from 'react'
 import { Button, CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
 import { CardWise, ChevronDown, Limit } from '@transferwise/icons'
+import { Illustration } from '@wise/art'
 import { BottomSheet } from '../components/BottomSheet'
 import { CardThumbnail } from '../components/CardThumbnail'
 import { FlowHeader, GlassLabelPill } from '../components/FlowHeader'
@@ -10,6 +11,7 @@ import { KeyValueRow } from '../components/KeyValueRow'
 import { OptionRow } from '../components/OptionRow'
 import { SheetSelect } from '../components/SheetSelect'
 import { StepStack } from '../components/StepStack'
+import { SuccessScreen } from '../components/success/SuccessScreen'
 import { useFlowStepBack } from '../navigation/flowBack'
 import { CardPromotionPill, DesignDots, DesignSwatches, TiltedCards } from '../pages/cards/order/CardOrderPages'
 import type { ArtStyle } from '../pages/cards/order/CardArt'
@@ -17,7 +19,7 @@ import { EditDetails, MonthlyLimit } from './Fields'
 import { useOrder } from './Session'
 import {
   accounts, cardImage, colours, orderEntry, physical, reducer, shipping, total, validLimit,
-  type Action, type Draft, type State,
+  type Action, type Card, type Draft, type State,
 } from './model.js'
 import './Order.css'
 
@@ -144,26 +146,64 @@ function OrderSheet({ state, dispatch }: { state: State; dispatch: Dispatch<Acti
   )
 }
 
+function WalletPreview({ card, open, onClose, onAdd }: {
+  card: Card
+  open: boolean
+  onClose: () => void
+  onAdd: () => void
+}) {
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Add to Apple Wallet">
+      <div className="order-sheet-body order-fields">
+        <List>
+          <ListItem title={card.label || (card.physical ? 'Physical card' : 'Digital card')}
+            subtitle={'•••• ' + card.id} media={<CardThumbnail image={cardImage(card.art)} />} />
+        </List>
+        <p className="np-text-body-large">This demo won’t change the cards in your Apple Wallet.</p>
+        <Button v2 size="lg" priority="primary" block onClick={onAdd}>Add card</Button>
+      </div>
+    </BottomSheet>
+  )
+}
+
 export function OrderFlow({ initialStep, onClose, openTab }: {
   initialStep?: string
   onClose: () => void
   openTab: (tab: string) => void
 }) {
-  const session = useOrder()
+  const { state: session, dispatch: dispatchSession, setState: setSession } = useOrder()
   // The draft lives inside this presentation. Abandoning an order cannot edit the account.
-  const [state, dispatch] = useReducer(reducer, session.state, input => orderEntry(input, initialStep))
+  const [state, dispatch] = useReducer(reducer, session, input => orderEntry(input, initialStep))
+  const [walletOpen, setWalletOpen] = useState(false)
   const closing = useRef(false)
   useLayoutEffect(() => {
-    session.dispatch({ type: 'tab', page: 'cards' })
-  }, [session.dispatch])
+    dispatchSession({ type: 'tab', page: 'cards' })
+  }, [dispatchSession])
   const { page, draft } = state
   const design = page === 'design'
   const digital = page === 'digital'
   const review = page === 'review'
+  const success = page === 'success'
+  // Commit on success so leaving the confirmation can never undo or resubmit the order.
+  useLayoutEffect(() => {
+    if (success) setSession(state)
+  }, [success, state, setSession])
+
+  const complete = (type: 'back' | 'addToWallet') => {
+    if (closing.current || !success) return
+    closing.current = true
+    setWalletOpen(false)
+    const result = reducer(state, { type })
+    setSession(result)
+    openTab(result.page === 'home' ? 'Home' : 'Cards')
+    onClose()
+  }
   const root = design || (digital && !draft.fromPhysical)
   const canFinish = !digital || !draft.limited || validLimit(draft.amount)
   const back = () => {
     if (closing.current) return
+    if (walletOpen) return setWalletOpen(false)
+    if (success) return complete('back')
     if (state.sheet || !root) dispatch({ type: 'back' })
     else onClose()
   }
@@ -185,13 +225,27 @@ export function OrderFlow({ initialStep, onClose, openTab }: {
       dispatch({ type: 'step', page: design ? 'delivery' : 'review' })
       return
     }
-    const finished = reducer(state, { type: 'finish' })
-    if (finished === state) return
-    closing.current = true
-    session.setState(finished)
-    openTab('Cards')
-    onClose()
+    dispatch({ type: 'finish' })
   }
+  const digitalOrder = digital || (success && !state.cards[0].physical)
+  const confirmation = (review || digital || success) ? {
+    stepKey: 'success',
+    node: (
+      <SuccessScreen
+        illustration={<Illustration name="check-mark" size="large" disablePadding className="order-success__check" />}
+        title={digitalOrder ? 'Your digital card is ready' : draft.replacing ? 'Replacement card ordered' : 'Physical card ordered'}
+        body={digitalOrder
+          ? 'Pay online now, or add your card to Apple Wallet to pay in shops.'
+          : 'Add your new card to Apple Wallet to start spending before it arrives.'}
+        actions={(
+          <>
+            <Button v2 size="lg" priority="primary" block onClick={() => setWalletOpen(true)}>Add to Apple Wallet</Button>
+            <Button v2 size="md" priority="secondary" onClick={() => complete('back')}>Back to home</Button>
+          </>
+        )}
+      />
+    ),
+  } : undefined
   const trailing = review
     ? <GlassLabelPill label="Edit card" onClick={() => dispatch({ type: 'step', page: 'design', motion: 'pop' })} />
     : (design || digital) && !draft.replacing
@@ -201,7 +255,7 @@ export function OrderFlow({ initialStep, onClose, openTab }: {
 
   return (
     <>
-      <StepStack stepKey={page} motion={state.stepMotion}>
+      <StepStack stepKey={page} motion={state.stepMotion} className="order-flow" success={confirmation}>
         <div className="card-order footer-page">
           <FlowHeader onBack={root ? undefined : back} onClose={back} trailing={trailing} />
           <main className={'card-order__scroll' + (design || digital ? ' card-order__scroll--design' : '')}>
@@ -222,7 +276,9 @@ export function OrderFlow({ initialStep, onClose, openTab }: {
           </FooterBar>
         </div>
       </StepStack>
-      <OrderSheet state={state} dispatch={dispatch} />
+      {success
+        ? <WalletPreview card={state.cards[0]} open={walletOpen} onClose={() => setWalletOpen(false)} onAdd={() => complete('addToWallet')} />
+        : <OrderSheet state={state} dispatch={dispatch} />}
     </>
   )
 }

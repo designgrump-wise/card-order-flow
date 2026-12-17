@@ -13,18 +13,18 @@ export type Draft = Details & {
 export type Card = {
   id: string; physical: boolean; art: string; source: number; name: string
   label?: string; limit?: number | null; delivery?: string | null
-  address?: string | null; active?: boolean; frozen?: boolean
+  address?: string | null; active?: boolean; frozen?: boolean; inWallet?: boolean
 }
 export type Sheet = 'actions' | 'replace' | 'limits' | 'activate' | 'details' | 'pin' | 'source' | 'shipping' | 'name' | 'address'
 export type State = {
-  cards: Card[]; details: Details; index: number; page: 'home' | 'cards' | 'design' | 'digital' | 'delivery' | 'review'
-  stepMotion: StepMotion; draft: Draft; sheet: Sheet | null; notice: string
+  cards: Card[]; details: Details; index: number; page: 'home' | 'cards' | 'design' | 'digital' | 'delivery' | 'review' | 'success'
+  stepMotion: StepMotion; draft: Draft; sheet: Sheet | null
 }
 export type Action =
   | { type: 'tab'; page: 'home' | 'cards' }
   | { type: 'start'; page: 'design' | 'digital'; replace?: string }
   | { type: 'step'; page: 'design' | 'delivery' | 'review'; motion?: StepMotion }
-  | { type: 'back' | 'finish' | 'skip' | 'dismiss' }
+  | { type: 'back' | 'finish' | 'skip' | 'dismiss' | 'addToWallet' }
   | { type: 'sheet'; name: Sheet }
   | { type: 'edit'; values: Partial<Draft>; done?: boolean }
   | { type: 'updateCard'; values: Partial<Card> }
