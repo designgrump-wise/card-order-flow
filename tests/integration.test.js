@@ -39,6 +39,13 @@ test('the new card is immediately visible to the Home and Cards hooks', () => {
   }
 })
 
+test('the preloaded confirmation passes a valid art name to cached Mobile versions', () => {
+  // During a git pull the running dev server reloads OrderFlow before the template patch.
+  // The original SuccessScreen passes illustration straight to the 3D model lookup.
+  const flow = readFileSync(new URL('../src/OrderFlow.tsx', import.meta.url), 'utf8')
+  assert.match(flow, /<SuccessScreen\b[^>]*\billustration="check-mark"/)
+})
+
 test('the ordering feature composes Mobile and Neptune controls without copies or local token definitions', () => {
   const src = new URL('../src/', import.meta.url)
   const code = readdirSync(src).filter(file => file.endsWith('.tsx')).map(name => readFileSync(new URL(name, src), 'utf8')).join('\n')

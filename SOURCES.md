@@ -11,13 +11,19 @@
 | Choices and edit sheets | Mobile SheetSelect, BottomSheet, OptionRow and CardThumbnail with Neptune ListItem controls |
 | Delivery and review | Neptune CardContainer, Mobile KeyValueRow with the Send receipt layout and FooterBar |
 | Order confirmation | Mobile StepStack and SuccessScreen, the Wise Art check mark and Neptune buttons. The patch lets SuccessScreen accept the static illustration from Figma alongside its existing 3D option. |
+| Business roles | The Mobile User type menu uses the prototype tools’ PanelSegmented and PanelRadioList controls. The frame passes the selected role and holder to the phone. |
+| Team handoff | Home and Cards use Mobile TaskCard with an optional action handler, the existing Team cards tab, and the account registry hook. |
 | Apple Wallet preview | Mobile BottomSheet and CardThumbnail. Adding a card only changes its status in this session. |
 
 ## Ownership
 
-The order reducer, demo accounts, order copy, delivery options, fees and card labels live in this repo. The preview keeps three physical designs and five digital colours. Sunrise and Ocean use the yellow and turquoise Mobile card textures as sample designs. Physical cards cost £4, express delivery adds £4.99 and standard delivery is free.
+The order reducer, demo accounts, order copy, delivery options, fees and card labels live in this repo. The personal preview keeps three physical designs and five digital colours. Sunrise and Ocean use the yellow and turquoise Mobile card textures as sample designs. Personal physical cards cost £4, express delivery adds £4.99 and standard delivery is free.
 
-The personal card list is a session override for these scenarios. Other Base Surfaces datasets and the business ordering flow keep their own implementations. Mobile provides shared tokens, fonts, icons, imagery, safe areas and controls. Feature CSS only arranges components and positions the preview controls.
+The personal card list is a session override for these scenarios. The [business preview](https://www.figma.com/design/SRvhBJdyaqm2tPk2hGsqt5/26-Q4---Single-Purpose-cards?node-id=5082-40183) keeps the original business presets, adds four demo cardholders and treats the manager as Admin. The Admin keeps their existing cards. Each cardholder sees only their pending and completed assignments. Standard and Signature use existing business art as stand-ins. They cost £3 and £7 respectively in this preview.
+
+The role and assignment rules live in `src/business.ts`. The app keeps orders in tab-scoped storage keyed by dataset. This is a prototype simulation with no server-side authorization. The launcher only patches its generated copy of Base Surfaces.
+
+Mobile provides shared tokens, fonts, icons, imagery, safe areas and controls. Feature CSS only arranges components and positions the preview controls.
 
 ## Updating the template
 

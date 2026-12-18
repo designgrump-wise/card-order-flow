@@ -1,15 +1,18 @@
 diff --git a/src/App.tsx b/src/App.tsx
-index 203072b..ad0a93d 100644
+index 203072b..071ac42 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,9 @@
++import { BusinessSession, useBusiness } from './cardOrder/BusinessSession';
++import { BusinessFlow } from './cardOrder/BusinessFlow';
++import { person } from './cardOrder/business';
 +import { CardSession } from './cardOrder/Session';
 +import { CardSheets } from './cardOrder/Management';
 +import { OrderFlow } from './cardOrder/OrderFlow';
  import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
  import { SnackbarProvider, Loader } from '@transferwise/components';
  import { Agentation } from 'agentation';
-@@ -227,8 +230,11 @@ function stateToPath(navItem: string, subPage: SubPage, ctx: PathContext): strin
+@@ -227,8 +233,13 @@ function stateToPath(navItem: string, subPage: SubPage, ctx: PathContext): strin
   * as on web.
   */
  function keptSearch(): string {
@@ -17,24 +20,49 @@ index 203072b..ad0a93d 100644
 -  return mode === null ? '' : `?mode=${encodeURIComponent(mode)}`;
 +  const params = new URLSearchParams(window.location.search);
 +  const kept = new URLSearchParams();
-+  if (params.has('mode')) kept.set('mode', params.get('mode')!);
++  for (const key of ['mode', 'account', 'dataset', 'role', 'holder']) {
++    if (params.has(key)) kept.set(key, params.get(key)!);
++  }
 +  if (params.get('profile') === 'existing') kept.set('profile', 'existing');
 +  return kept.size ? '?' + kept : '';
  }
- 
+
  // ── App ─────────────────────────────────────────────────────────────────────
-@@ -1654,7 +1660,9 @@ function AppInner() {
+@@ -492,7 +503,9 @@ function AppInner() {
+     if (!isNavRootVisible(activeNavItem, accountType)) { replaceNextRef.current = true; setSubPage(null); setActiveNavItem('Home'); }
+   }, [activeNavItem, accountType]);
+
+-  const activeName = profileName;
++  const business = useBusiness();
++  const holder = accountType === 'business' ? person(business.viewer) : undefined;
++  const activeName = holder?.name ?? profileName;
+   const activeInitials = initialsOf(activeName);
+   // A business draws its logo only when the dataset's business has uploaded one (`hasBusinessLogo`); otherwise
+   // initials, as iOS does on a new and an established business alike (home/UK-business-active and -new
+@@ -1654,7 +1667,12 @@ function AppInner() {
            )}
          </>
        )}
 -      {activeFlow.type === 'card-order' && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
 +      {activeFlow.type === 'card-order' && accountType === 'personal' && !activeFlow.step?.endsWith('-info') &&
 +        <OrderFlow initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
-+      {activeFlow.type === 'card-order' && (accountType !== 'personal' || activeFlow.step?.endsWith('-info')) && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
++      {activeFlow.type === 'card-order' && accountType === 'business' &&
++        <BusinessFlow initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate}
++          showTeam={() => { setCardsTab('team'); handleNavigate('Cards'); }} />}
++      {activeFlow.type === 'card-order' && accountType === 'personal' && activeFlow.step?.endsWith('-info') && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
        {activeFlow.type === 'scan' && (
          <ScanFlow onClose={handleCloseFlow} />
        )}
-@@ -1832,6 +1840,7 @@ function AppInner() {
+@@ -1679,7 +1697,7 @@ function AppInner() {
+   const topBar = (
+     <TopBarMorph direction={transitionDirection} scrollKey={scrollPath} covered={doMoreFamily && flowVisible}>
+       <FlagScreen {...flagLocation} view="top-bar" original={(
+-        <IOSTopBar ownChrome={!!pageRoute?.ownChrome} name={activeName} initials={activeInitials} avatarUrl={avatarUrl} onAccountClick={handleAccountClick} showBack={showBack} onBack={handleBack} hideAccountSwitcher={activeNavItem === 'Account'} activeNavItem={activeNavItem} subPageType={chromeSubPageType(subPage)} subPageCode={subPage?.type === 'account-details' ? subPage.code : undefined} subPageListFrom={subPage?.type === 'account-details' ? subPage.listFrom : subPage?.type === 'account-details-list' ? subPage.from : undefined} compactBar={inCompactStack} onAddRecipient={openAddRecipient} scrollTitle={scrollTitle} accountType={accountType} hasRecipients={activeRecipients.length > 0} balanceHidden={balanceHidden} onToggleBalance={() => setBalanceHidden((h) => !h)} avatarNeedsAttention={PROFILE_CAPABILITIES[accountType].personalDetailsAttention && getDatasetSpec(dataset).hasIncompleteProfile} onInsightsClick={() => { setShowMoreMenu(false); setTransitionDirection('push'); setPreviousNavItem(activeNavItem); setActiveNavItem('Insights'); setSubPage(null); }} onMore={() => setShowMoreMenu(true)} onOpen={() => setActiveFlow({ type: 'open-plus' })} onScan={() => setActiveFlow({ type: 'scan' })} onTravelHub={hasCards ? () => navigateToPage('travel-hub') : undefined} onInvite={() => navigateToPage('invite')} onEarn={() => navigateToPage('invite')} />
++        <IOSTopBar ownChrome={!!pageRoute?.ownChrome} name={activeName} initials={activeInitials} avatarUrl={holder ? undefined : avatarUrl} onAccountClick={handleAccountClick} showBack={showBack} onBack={handleBack} hideAccountSwitcher={activeNavItem === 'Account'} activeNavItem={activeNavItem} subPageType={chromeSubPageType(subPage)} subPageCode={subPage?.type === 'account-details' ? subPage.code : undefined} subPageListFrom={subPage?.type === 'account-details' ? subPage.listFrom : subPage?.type === 'account-details-list' ? subPage.from : undefined} compactBar={inCompactStack} onAddRecipient={openAddRecipient} scrollTitle={scrollTitle} accountType={accountType} hasRecipients={activeRecipients.length > 0} balanceHidden={balanceHidden} onToggleBalance={() => setBalanceHidden((h) => !h)} avatarNeedsAttention={PROFILE_CAPABILITIES[accountType].personalDetailsAttention && getDatasetSpec(dataset).hasIncompleteProfile} onInsightsClick={() => { setShowMoreMenu(false); setTransitionDirection('push'); setPreviousNavItem(activeNavItem); setActiveNavItem('Insights'); setSubPage(null); }} onMore={() => setShowMoreMenu(true)} onOpen={() => setActiveFlow({ type: 'open-plus' })} onScan={() => setActiveFlow({ type: 'scan' })} onTravelHub={hasCards ? () => navigateToPage('travel-hub') : undefined} onInvite={() => navigateToPage('invite')} onEarn={() => navigateToPage('invite')} />
+       )} />
+     </TopBarMorph>
+   );
+@@ -1832,6 +1850,7 @@ function AppInner() {
      <SnackbarProvider timeout={2750}>
        <RouteNavigationContext.Provider value={routeNavigation}>
          <FlagScreen {...flagLocation} view="app" original={prototype} />
@@ -42,20 +70,47 @@ index 203072b..ad0a93d 100644
        </RouteNavigationContext.Provider>
      </SnackbarProvider>
    );
-@@ -1849,7 +1858,7 @@ function App() {
+@@ -1849,7 +1868,7 @@ function App() {
                    <PageActionsProvider>
                      <DiscreetModeProvider>
                        <ShareSheetProvider>
 -                        <AppInner />
-+                        <CardSession><AppInner /></CardSession>
++                        <CardSession><BusinessSession><AppInner /></BusinessSession></CardSession>
                        </ShareSheetProvider>
                      </DiscreetModeProvider>
                    </PageActionsProvider>
 diff --git a/src/DeviceFrame.tsx b/src/DeviceFrame.tsx
-index b02694c..104c1b1 100644
+index b02694c..039df26 100644
 --- a/src/DeviceFrame.tsx
 +++ b/src/DeviceFrame.tsx
-@@ -419,6 +419,7 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+@@ -1,3 +1,5 @@
++import { initialViewer } from './cardOrder/BusinessSession';
++import type { Viewer } from './cardOrder/business';
+ import { useStoredSetting } from '@prototype-tools/useStoredSetting';
+ import { PreviewResizeHandle, usePreviewScale } from '@prototype-tools/PreviewResizeHandle';
+ import { fitPhoneFrameScale, PHONE_PREVIEW_TOP_SPACE } from '@prototype-tools/viewports';
+@@ -232,9 +234,13 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+   const [expandedFlows, setExpandedFlows] = useState<Set<string>>(new Set());
+   // The profile the prototype starts on: the Base Surfaces menu's User type switch saves it, so a refresh opens on it
+   const [accountType, setAccountType] = useState<AccountType>(() => {
++    const requested = new URLSearchParams(location.search).get('account');
++    if (requested === 'business' || requested === 'personal') return requested;
+     const saved = window.localStorage.getItem(START_PROFILE_KEY);
+     return saved === 'personal' || saved === 'business' ? saved : DEFAULT_PROFILE;
+   });
++  const [viewers, setViewers] = useState<Record<string, Viewer>>(() => ({ [dataset]: initialViewer(dataset) }));
++  const viewer = viewers[dataset] ?? 'admin';
+   const [activeFlowType, setActiveFlowType] = useState<string | null>(null);
+   // The Annotate or Comment picker (devtools/annotate): started from the menu, finishes itself
+   const [annotating, setAnnotating] = useState(false);
+@@ -414,11 +420,13 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+   }
+
+   const pagePath = linkedScreen ?? startingPoint.value ?? '/home';
+-  const acctParam = accountType !== DEFAULT_PROFILE ? `&account=${accountType}` : '';
++  const roleParam = accountType === 'business' && viewer !== 'admin' ? `&role=cardholder&holder=${viewer}` : '';
++  const acctParam = (accountType !== DEFAULT_PROFILE ? `&account=${accountType}` : '') + roleParam;
+   const datasetParam = dataset !== DEFAULT_DATASET ? `&dataset=${dataset}` : '';
    const sharedFlags = new URLSearchParams(window.location.search).get('flags');
    const entry = new URL(pagePath, window.location.origin);
    entry.searchParams.set('mode', 'app');
@@ -63,7 +118,18 @@ index b02694c..104c1b1 100644
    const appSrc = entry.pathname + entry.search + acctParam + datasetParam;
    const GALLERY_SCALE = 0.55;
    const galleryScale = showAllScreens ? GALLERY_SCALE : singleScale;
-@@ -553,6 +554,12 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+@@ -522,6 +530,10 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
+           startProfile={{
+             // What the phone shows now (it can switch profile itself), not only what the menu last saved
+             value: accountType,
++            business: { viewer, dataset, choose: (next) => {
++              setViewers(previous => ({ ...previous, [dataset]: next }));
++              setLinkedScreen(next === 'admin' ? '/cards' : '/home');
++            } },
+             onChange: (p) => {
+               window.localStorage.setItem(START_PROFILE_KEY, p);
+               setAccountType(p); // the phone's URL takes ?account= from this, so it switches now too
+@@ -553,6 +565,12 @@ export function DeviceFrame({ children }: { children: React.ReactNode }) {
            />
          )}
        </PanelEntranceReady.Provider>
@@ -76,8 +142,35 @@ index b02694c..104c1b1 100644
        <div className="df-gallery-scroll">
          {/* Main / current screen */}
          <div className="df-gallery-item">
+diff --git a/src/components/TaskCard.tsx b/src/components/TaskCard.tsx
+index db108a0..b763292 100644
+--- a/src/components/TaskCard.tsx
++++ b/src/components/TaskCard.tsx
+@@ -9,11 +9,12 @@ type Props = {
+   description: string;
+   actionLabel: string;
+   actionHref?: string;
++  onAction?: () => void;
+   /** A reference badge on the avatar (a draft payment's plus), instead of the sentiment status icon. */
+   avatarBadge?: ComponentProps<typeof AvatarView>['badge'];
+ };
+
+-export function TaskCard({ icon, sentiment, title, description, actionLabel, actionHref, avatarBadge }: Props) {
++export function TaskCard({ icon, sentiment, title, description, actionLabel, actionHref, onAction, avatarBadge }: Props) {
+
+
+   const avatar = (
+@@ -37,7 +38,7 @@ export function TaskCard({ icon, sentiment, title, description, actionLabel, act
+         <div className="task-card__content">
+           <div className="task-card__text">{heading}{body}</div>
+           <div className="task-card__action">
+-            <Button v2 size="sm" priority="primary" href={actionHref ?? '#'} onClick={(e: MouseEvent) => e.preventDefault()}>{actionLabel}</Button>
++            <Button v2 size="sm" priority="primary" href={onAction ? undefined : actionHref ?? '#'} onClick={(e: MouseEvent) => { e.preventDefault(); onAction?.(); }}>{actionLabel}</Button>
+           </div>
+         </div>
+       </div>
 diff --git a/src/components/success/SuccessScreen.tsx b/src/components/success/SuccessScreen.tsx
-index 9078ece..2f012b6 100644
+index 9078ece..6dbb872 100644
 --- a/src/components/success/SuccessScreen.tsx
 +++ b/src/components/success/SuccessScreen.tsx
 @@ -19,7 +19,7 @@
@@ -89,48 +182,96 @@ index 9078ece..2f012b6 100644
  import { SuccessWaiting } from './SuccessWaiting';
  import { Button } from '@transferwise/components';
  import { Illustration3D, type Illustration3DNames } from '@wise/art';
-@@ -35,8 +35,8 @@ export function successTheme(accountType?: AccountType): string {
- }
- 
+@@ -37,6 +37,8 @@ export function successTheme(accountType?: AccountType): string {
  type Props = {
--  /** An `@wise/art` 3D illustration name. */
--  illustration: Illustration3DNames;
-+  /** A 3D illustration name, or the static Wise illustration supplied by the card order design. */
-+  illustration: Illustration3DNames | ReactElement;
+   /** An `@wise/art` 3D illustration name. */
+   illustration: Illustration3DNames;
++  /** Optional static artwork. Older previews still use the named 3D illustration. */
++  staticIllustration?: ReactElement;
    title: string;
    body?: ReactNode;
    /** Content under the body that only some outcomes have (the payment link's link line and share actions). */
-@@ -64,7 +64,9 @@ export const SuccessScreen = memo(function SuccessScreen({ illustration, title,
+@@ -58,13 +60,15 @@ const SuccessArt = memo(function SuccessArt({ name }: { name: Illustration3DName
+   return useMemo(() => <Illustration3D name={name} size="large" />, [name]);
+ });
+
+-export const SuccessScreen = memo(function SuccessScreen({ illustration, title, body, extra, actions, done, accountType }: Props) {
++export const SuccessScreen = memo(function SuccessScreen({ illustration, staticIllustration, title, body, extra, actions, done, accountType }: Props) {
+   const waiting = useContext(SuccessWaiting);
+   useStatusBarStyle('light', !waiting); // forest-green screen: light status bar, once it is the step on screen
    return (
      <div className={`success-screen ${successTheme(accountType)}${waiting ? ' success-screen--waiting' : ''}`} data-success-screen>
        <div className="success-screen__column">
 -        <div className="success-screen__art"><SuccessArt name={illustration} /></div>
 +        <div className="success-screen__art">
-+          {typeof illustration === 'string' ? <SuccessArt name={illustration} /> : illustration}
++          {staticIllustration ?? <SuccessArt name={illustration} />}
 +        </div>
          <h1 className="success-screen__title np-display np-text-display-medium">{title}</h1>
          {body != null && <div className="success-screen__body np-text-body-large">{body}</div>}
          {extra != null && <div className="success-screen__extra">{extra}</div>}
+diff --git a/src/devtools/BaseSurfacesMenu.tsx b/src/devtools/BaseSurfacesMenu.tsx
+index 174f1c7..262c62a 100644
+--- a/src/devtools/BaseSurfacesMenu.tsx
++++ b/src/devtools/BaseSurfacesMenu.tsx
+@@ -1,3 +1,5 @@
++import { BusinessUserType, type BusinessPicker } from '../cardOrder/BusinessUserType';
++import { person } from '../cardOrder/business';
+ import { useUserTypePage, type ToolProfile } from '@prototype-tools/UserTypePage';
+ import type { StartingPointChoice } from '@prototype-tools/useStartingPoint';
+ import { PublishedPrototypeMenu } from '@prototype-tools/PublishedPrototypeMenu';
+@@ -19,7 +21,7 @@ type MenuProps = {
+   /** Customer datasets created from a Wise CSV export appear under User Type → Import. */
+   customers: MenuChoice['options'];
+   /** The profile the phone is on now; changing it switches the phone and saves it as the profile a refresh starts on */
+-  startProfile: { value: Profile; onChange: (value: Profile) => void };
++  startProfile: { business: BusinessPicker; value: Profile; onChange: (value: Profile) => void };
+   /** The phone's Prototype settings (devtools/settingsBridge.ts); null until the phone has reported them */
+   settings: PrototypeSettingsState | null;
+   onSetting: <K extends keyof PrototypeSettingsState>(key: K, value: PrototypeSettingsState[K]) => void;
+@@ -47,12 +49,19 @@ function LocalBaseSurfacesMenu({ device, startingPoint, currentScreen, userType,
+
+ function useMenuSettings({ device, startingPoint, userType, customers, startProfile, settings, onSetting }:
+   Pick<MenuProps, 'device' | 'startingPoint' | 'userType' | 'customers' | 'startProfile' | 'settings' | 'onSetting'>) {
+-  const context = useUserTypePage({
++  const page = useUserTypePage({
+     presets: userType,
+     customers: import.meta.env.DEV ? customers : [],
+     profile: startProfile,
+     presetsOnly: !import.meta.env.DEV,
+   });
++  const { business } = startProfile;
++  const role = business.viewer === 'admin' ? 'Admin' : 'Cardholder · ' + person(business.viewer)?.name;
++  const context = startProfile.value === 'business' ? {
++    ...page,
++    subtitle: [page.subtitle, role].join(' · '),
++    content: <><BusinessUserType {...business} />{page.content}</>,
++  } : page;
+   const homeCurrencyKey = startProfile.value === 'personal' ? 'consumerHomeCurrency' : 'businessHomeCurrency';
+
+   return {
 diff --git a/src/hooks/useAccountRegistry.ts b/src/hooks/useAccountRegistry.ts
-index f0a43ac..a23154d 100644
+index f0a43ac..6424c87 100644
 --- a/src/hooks/useAccountRegistry.ts
 +++ b/src/hooks/useAccountRegistry.ts
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { useBusinessCards } from '../cardOrder/BusinessSession';
 +import { useSessionCards } from '../cardOrder/Session';
  import { useMemo } from 'react';
  import {
    getAccountBySubPageType,
-@@ -59,7 +60,10 @@ export type { AccountCard };
+@@ -59,7 +61,12 @@ export type { AccountCard };
  export function useAllCards(accountType: AccountType): AccountCard[] {
    const { dataset } = useDataset();
    const accounts = useVisibleAccounts(accountType);
 -  return useMemo(() => selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType]);
-+  const session = useSessionCards();
-+  return useMemo(() => accountType === 'personal' && session
++  const personal = useSessionCards();
++  const business = useBusinessCards();
++  const session = accountType === 'personal' ? personal : business;
++  return useMemo(() => session
 +    ? session
 +    : selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType, session]);
  }
- 
+
  /** The cards this team member holds (`selectMemberCards` over the dataset's cards): the customer's own, or the ones that name the member as holder. */
 diff --git a/src/main.tsx b/src/main.tsx
 index 66f0076..e3ef560 100644
@@ -139,7 +280,7 @@ index 66f0076..e3ef560 100644
 @@ -92,6 +92,11 @@ function Root() {
    );
  }
- 
+
 +// Keep the standalone preview's existing-cards link in the frame and on a phone.
 +if (location.pathname === '/' && new URLSearchParams(location.search).get('profile') === 'existing') {
 +  history.replaceState(history.state, '', '/cards' + location.search);
@@ -149,18 +290,20 @@ index 66f0076..e3ef560 100644
    createRoot(document.getElementById('root')!).render(
      <StrictMode>
 diff --git a/src/pages/Cards.tsx b/src/pages/Cards.tsx
-index b18f727..e167389 100644
+index b18f727..4aeb7a4 100644
 --- a/src/pages/Cards.tsx
 +++ b/src/pages/Cards.tsx
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,6 @@
++import { PendingCards, TeamOrders, HolderCard } from '../cardOrder/BusinessCards';
++import { useBusiness } from '../cardOrder/BusinessSession';
 +import { useOrder } from '../cardOrder/Session';
  import { useState, useContext, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
  import { Button, CircularButton, Header, ListItem, Nudge } from '@transferwise/components';
  import { Illustration, Illustration3D } from '@wise/art';
-@@ -176,13 +177,21 @@ function CardCarousel({ cards, selectedIndex, onSelect, hasQr }: { cards: CardIn
+@@ -176,13 +179,21 @@ function CardCarousel({ cards, selectedIndex, onSelect, hasQr }: { cards: CardIn
    );
  }
- 
+
 -function CardActions() {
 +function CardActions({ card }: { card?: CardInfo }) {
 +  const { state, dispatch, show } = useOrder();
@@ -183,17 +326,17 @@ index b18f727..e167389 100644
      </div>
    );
  }
-@@ -288,7 +297,8 @@ function QrPageContent({ onScan }: { onScan?: () => void }) {
+@@ -288,7 +299,8 @@ function QrPageContent({ onScan }: { onScan?: () => void }) {
    );
  }
- 
+
 -function ManageCardSection({ card }: { card: CardInfo }) {
 +function ManageCardSection({ card, personal }: { card: CardInfo; personal: boolean }) {
 +  const { show } = useOrder();
    const { t } = useLanguage();
    const routes = useRouteNavigation();
    const items: { icon: React.ReactNode; label: string; onClick?: () => void }[] = [
-@@ -302,8 +312,8 @@ function ManageCardSection({ card }: { card: CardInfo }) {
+@@ -302,8 +314,8 @@ function ManageCardSection({ card }: { card: CardInfo }) {
      { icon: <Cog size={24} />, label: t('cards.cardControls') },
      { icon: <PadlockUnlocked size={24} />, label: t('cards.unblockPin') },
      { icon: <Edit size={24} />, label: t('cards.editCard') },
@@ -203,8 +346,48 @@ index b18f727..e167389 100644
 +    ...(!personal || card.type === 'physical' ? [{ icon: <CardWise size={24} />, label: t('cards.replaceCard'), onClick: personal ? () => show('replace', card.lastFour) : undefined }] : []),
    ];
    items.push({ icon: <Bin size={24} />, label: t('cards.deleteCard') });
- 
-@@ -380,14 +390,19 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+
+@@ -330,7 +342,9 @@ function ManageCardSection({ card }: { card: CardInfo }) {
+
+ function TeamCardsView({ participants }: { participants: { name: string; cardCount: number }[] }) {
+   const { t } = useLanguage();
+-  const total = participants.reduce((n, p) => n + p.cardCount, 0);
++  const { visible } = useBusiness();
++  const routes = useRouteNavigation();
++  const total = visible.length + participants.reduce((n, p) => n + p.cardCount, 0);
+   if (total === 0) {
+     return (
+       /* iOS `EmptyViewModel` with `Illustrations.puzzlePieces` (`TeamCardsViewController.swift:332-343`), drawn
+@@ -339,14 +353,15 @@ function TeamCardsView({ participants }: { participants: { name: string; cardCou
+         <div className="cards-page__team-empty-art"><Illustration name="puzzle-pieces" size="medium" disablePadding /></div>
+         <h2 className="np-text-title-screen cards-page__team-empty-title">{t('cards.team.empty.title')}</h2>
+         <p className="np-text-body-large cards-page__team-empty-body">{t('cards.team.empty.body')}</p>
+-        <Button v2 size="lg" priority="primary" block onClick={() => {}}>{t('cards.team.empty.cta')}</Button>
++        <Button v2 size="lg" priority="primary" block onClick={() => routes?.navigate('card-types')}>Order a card</Button>
+       </div>
+     );
+   }
+   return (
+     <>
+       <h2 className="np-text-title-subsection cards-page__team-count">{t('cards.teamCount', { count: total })}</h2>
+-      <Header as="h3" title={t('cards.teamMembersWithCards')} className="cards-page__team-header" />
++      <TeamOrders />
++      {participants.some(p => p.cardCount > 0) && <Header as="h3" title={t('cards.teamMembersWithCards')} className="cards-page__team-header" />}
+       <ul className="wds-list list-unstyled m-y-0">
+         {participants.filter((p) => p.cardCount > 0).map((p) => (
+           <ListItem
+@@ -370,7 +385,9 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+   const cards: CardInfo[] = registryCards.map((c) => ({ type: c.type, lastFour: c.lastFour, image: c.image }));
+   // The Team tab is the profile's (iOS shows it on a new business, empty); its content is the dataset's accounts.
+   const teamAccounts = visibleAccounts.filter((a) => a.features.participantStyle === 'team' && a.participants.length > 0);
+-  const hasTeamTab = isBusiness && hasTeamCardsTab(accountType);
++  const business = useBusiness();
++  const holder = isBusiness && business.viewer !== 'admin';
++  const hasTeamTab = !holder && isBusiness && hasTeamCardsTab(accountType);
+   // The registry's cards belong to the account and carry no holder, so each account's cards are dealt
+   // round-robin across its participants: per-participant counts that add up to the account's own.
+   const teamParticipants = teamAccounts.flatMap((a) => {
+@@ -380,15 +397,20 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
        cardCount: accountCards.filter((_, cardIndex) => cardIndex % a.participants.length === i).length,
      }));
    });
@@ -216,30 +399,35 @@ index b18f727..e167389 100644
 +  const setSelectedIndex = useCallback((index: number) => select({ newest, index }), [newest]);
    // No haptic here: the carousel's own gesture handlers fire iOS's one selection haptic per card change
    // (CardCarouselView.swift:353); a second on the state change doubled it (platform G4).
- 
+
    // The "Card" pill opens the order flow. The page registers it (usePageActions) so the bar needn't know the route.
    // No cards means no pill (iOS draws none: `cards-tab/UK-business-active/00`). The team tab keeps it (iOS 27.2 / 9.125 team-cards-tab, light and dark).
    const routes = useRouteNavigation();
 -  const openOrder = useCallback(() => routes?.navigate('card-types'), [routes]);
+-  const showOrderPill = cards.length > 0;
 +  const { launch, start, show, state, dispatch } = useOrder();
 +  const openOrder = useCallback(() => isBusiness ? routes?.navigate('card-types') : launch(), [routes, isBusiness, launch]);
-   const showOrderPill = cards.length > 0;
++  const showOrderPill = !holder && (cards.length > 0 || isBusiness);
    const orderPill = useMemo(() => (
      showOrderPill
-@@ -402,6 +417,12 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
- 
+       ? (
+@@ -402,7 +424,14 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+
    const isQr = selectedIndex === 0;
    const currentCard = !isQr ? cards[selectedIndex - 1] : null;
+-  const showTeam = isBusiness && cardsTab === 'team';
 +  const sessionCard = !isBusiness && state.cards.find(c => c.id === currentCard?.lastFour);
 +  useEffect(() => {
 +    if (sessionCard && !state.sheet && state.cards[state.index]?.id !== sessionCard.id) {
 +      dispatch({ type: 'focus', index: selectedIndex - 1 });
 +    }
 +  }, [sessionCard, dispatch, state.cards, state.index, state.sheet, selectedIndex]);
-   const showTeam = isBusiness && cardsTab === 'team';
- 
++  const showTeam = hasTeamTab && cardsTab === 'team';
++  const assigned = holder ? business.visible.find(c => c.id === currentCard?.lastFour) : undefined;
+
    /**
-@@ -435,7 +456,8 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+    * No cards means no carousel and no QR card either, so an empty stack is a different
+@@ -435,10 +464,24 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
    const emptyFooter = (plain = false) => (
      <FooterBar className={`cards-page__footer${plain ? ' cards-page__footer--plain' : ''}`}>
        <Button v2 size="lg" priority="primary" block onClick={openOrder}>{t('cards.empty.cta')}</Button>
@@ -248,48 +436,84 @@ index b18f727..e167389 100644
 +        : <Button v2 size="lg" priority="secondary-neutral" block onClick={() => start('digital')}>Get a digital card</Button>}
      </FooterBar>
    );
- 
-@@ -487,7 +509,7 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+
++  if (cards.length === 0 && holder) {
++    return (
++      <div className="cards-page cards-page--mobile">
++        {head(t('cards.title'))}
++        {business.pending.length ? <PendingCards /> :
++          <EmptyState className="cards-page__no-card"
++            illustration={<Illustration name="marble-card-business" size="medium" disablePadding />}
++            heading="No cards yet" headingSize="small"
++            body="When an admin orders a card for you, you’ll see it here." />}
++      </div>
++    );
++  }
++
+   if (cards.length === 0 && isBusiness) {
+     // CA-02: heading and tabs stay, two CTAs (`cards-tab/UK-business-active/00`).
+     return (
+@@ -487,7 +530,8 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
          <TeamCardsView participants={teamParticipants} />
        ) : (
          <>
 -          <CardCarousel cards={cards} selectedIndex={selectedIndex} onSelect={setSelectedIndex} hasQr />
++          {holder && <PendingCards />}
 +          <CardCarousel key={newest} cards={cards} selectedIndex={selectedIndex} onSelect={setSelectedIndex} hasQr />
- 
+
            {isQr ? (
              <QrPageContent onScan={onScan} />
-@@ -509,10 +531,17 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -496,7 +540,7 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+               <div className="cards-page__card-label">
+                 {/* 9.125 (17nov-ios272-v9125 A2-028-cards-second-card.png): the card type is regular, the dots and last four are semibold (swapped from 9.104). */}
+                 <span className="np-text-body-large" style={{ color: 'var(--color-content-primary)' }}>
+-                  {currentCard.type === 'physical' ? t('cards.physicalCard') : t('cards.digitalCard')}
++                  {assigned?.kind === 'subscription' ? 'Subscription card' : currentCard.type === 'physical' ? t('cards.physicalCard') : t('cards.digitalCard')}
+                 </span>
+                 <span className="np-text-body-large cards-page__card-digits" style={{ fontWeight: 600, color: 'var(--color-content-primary)' }}>
+                   {'\u2022\u2022\u2022\u2022 '}{currentCard.lastFour}
+@@ -505,14 +549,23 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+               {/* 17nov-ios272 cards-tab-light (business): "Spending from Current account" under the card line */}
+               {isBusiness && (
+                 <p className="np-text-body-large cards-page__spending-from">
+-                  {t('cards.spendingFromPrefix')} <span style={{ fontWeight: 600 }}>{t('home.currentAccount')}</span>
++                  {t('cards.spendingFromPrefix')} <span style={{ fontWeight: 600 }}>{assigned?.source ?? t('home.currentAccount')}</span>
                  </p>
                )}
- 
+
 -              <CardActions />
 -              <WalletButton />
+-              {!isBusiness && <TeenPromo />}
+-              <ManageCardSection card={currentCard} />
 +              {sessionCard && sessionCard.label && <p className="np-text-body-large">{sessionCard.label}</p>}
 +              {sessionCard && sessionCard.frozen && <p className="np-text-body-large-bold">Frozen</p>}
-+              <CardActions card={isBusiness ? undefined : currentCard} />
-+              {sessionCard && sessionCard.physical && !sessionCard.active && (
-+                <Button v2 size="lg" priority="secondary-neutral" block onClick={() => show('activate', sessionCard.id)}>Activate your card</Button>
-+              )}
-+              {sessionCard && sessionCard.inWallet
-+                ? <p className="np-text-body-large">Added to Apple Wallet</p>
-+                : <WalletButton />}
-               {!isBusiness && <TeenPromo />}
--              <ManageCardSection card={currentCard} />
-+              <ManageCardSection card={currentCard} personal={!isBusiness} />
++              {assigned ? <HolderCard key={assigned.id} card={assigned} /> : <>
++                <CardActions card={isBusiness ? undefined : currentCard} />
++                {sessionCard && sessionCard.physical && !sessionCard.active && (
++                  <Button v2 size="lg" priority="secondary-neutral" block onClick={() => show('activate', sessionCard.id)}>Activate your card</Button>
++                )}
++                {sessionCard && sessionCard.inWallet
++                  ? <p className="np-text-body-large">Added to Apple Wallet</p>
++                  : <WalletButton />}
++                {!isBusiness && <TeenPromo />}
++                <ManageCardSection card={currentCard} personal={!isBusiness} />
++              </>}
              </>
            ) : null}
          </>
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
-index 14f4b8a..3e605da 100644
+index 14f4b8a..3ec84a9 100644
 --- a/src/pages/Home.tsx
 +++ b/src/pages/Home.tsx
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,7 @@
++import { BusinessHome } from '../cardOrder/BusinessCards';
++import { useBusiness } from '../cardOrder/BusinessSession';
 +import { useOrder } from '../cardOrder/Session';
 +import { Section } from '../components/Section';
  import { useEffect, useRef, useState, type ReactNode } from 'react';
  import { Plus, RequestReceive, Send, Savings, Suitcase, Clock, Globe, Bank, CardWise, Cross, LocationMarker, Tags, SplitMoney, Team, Money, SimCard, Plane, ScanQrCode } from '@transferwise/icons';
  import { jarIconFor } from '../flows/jars/jar-emoji';
-@@ -160,6 +162,7 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+@@ -160,11 +164,13 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
    const formatAmount = useFormatAmount();
    const txLabels = useTxLabels();
    const routeNav = useRouteNavigation();
@@ -297,10 +521,47 @@ index 14f4b8a..3e605da 100644
    const { dataset, runway } = useDataset();
    // One rate table app-wide (DA-1): the same one the flows quote with.
    const rates = useRates();
-@@ -392,6 +395,15 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+   const homeCurrency = useHomeCurrency(accountType);
+   const isBusiness = PROFILE_CAPABILITIES[accountType].businessVariant;
++  const holder = useBusiness().viewer !== 'admin' && isBusiness;
+   const activeCurrencies = useActiveCurrencies(accountType);
+   const txRowDate = useTxRowDate(); // "Today", "Wed", "20 Oct" as iOS writes a row (Home rows: "Sent · Today")
+   const activeTransactions = useActiveTransactions(accountType, consumerName, businessName, txLabels);
+@@ -257,7 +263,7 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+     <div className="home">
+       {/* Finish setting up: a business profile that stopped before its personal details (UK-business-new,
+           -open-account, -active scroll/00), above Total balance. DatasetSpec.hasIncompleteProfile. */}
+-      {isBusiness && hasIncompleteProfile && (
++      {isBusiness && !holder && hasIncompleteProfile && (
+         <section className={`section home__finish-setup${showsTotalBalanceHeader ? ' home__finish-setup--total' : ''}`}>
+           <FinishSetupBanner />
+         </section>
+@@ -328,17 +334,17 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
+               const onAccount = () => (firstCode ? onNavigateSubAccountCurrency?.(account.subPageType, firstCode) : onNavigateSubAccount?.(account.subPageType));
+               const onCurrency = (code: string) => onNavigateSubAccountCurrency?.(account.subPageType, code);
+               // MCA visual card stack: show if account has real cards OR homeCard images
+-              const accountCards = account.getCards(accountType);
++              const accountCards = holder ? allCards.filter(c => c.accountSubPageType === account.subPageType) : account.getCards(accountType);
+               const hasVisualCards = account.features.hasCards || !!account.homeCard?.cardTopImage;
+               const visualCardCount = account.features.hasCards
+                 ? accountCards.length
+                 : (account.homeCard?.cardBottomImage ? 2 : (account.homeCard?.cardTopImage ? 1 : 0));
+               // Derive card images: prefer homeCard overrides, fall back to registry card images
+               // Physical cards use the default card-green.jpg in MCA (don't override with Cards tab PNGs)
+-              const derivedTopImage = account.homeCard?.cardTopImage
++              const derivedTopImage = !holder && account.homeCard?.cardTopImage
+                 ? resolveAsset(account.homeCard.cardTopImage)
+                 : accountCards.length >= 2 && accountCards[1].type === 'digital' ? accountCards[1].image : undefined;
+-              const derivedBottomImage = account.homeCard?.cardBottomImage
++              const derivedBottomImage = !holder && account.homeCard?.cardBottomImage
+                 ? resolveAsset(account.homeCard.cardBottomImage)
+                 : accountCards.length >= 1 && accountCards[0].type === 'digital' ? accountCards[0].image : undefined;
+
+@@ -392,6 +398,16 @@ export function Home({ onNavigate, onNavigateAccount, onNavigateCurrency, onNavi
          )}
        </section>
- 
+
++      {isBusiness && <BusinessHome />}
 +      {!isBusiness && (
 +        <Section title={allCards.length ? t('cards.title') : undefined}
 +          action={allCards.length ? { label: 'Get new card', onClick: order.launch } : undefined}>
@@ -318,9 +579,9 @@ index 4c0973d..08a7cc0 100644
 --- a/src/pages/cards/order/CardArt.tsx
 +++ b/src/pages/cards/order/CardArt.tsx
 @@ -36,7 +36,7 @@ export type ArtStyle = CardStyle | 'PERSONAL_DIGITAL_GREEN' | 'PERSONAL_DIGITAL_
- 
+
  const SCHEME_LABEL: Record<CardScheme, TranslationKey> = { VISA: 'cardTypes.art.visa' };
- 
+
 -export function CardVisualAsset({ cardStyle, cardScheme }: { cardStyle: ArtStyle; cardScheme?: CardScheme }) {
 +export function CardVisualAsset({ cardStyle, cardScheme, image }: { image?: string; cardStyle: ArtStyle; cardScheme?: CardScheme }) {
    const { t } = useLanguage();

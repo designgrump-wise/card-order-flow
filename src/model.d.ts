@@ -6,6 +6,7 @@ export const physical: { name: string; price: number; art: string; description: 
 export const colours: [string, string][]
 export const shipping: { name: string; price: number }[]
 export type Details = { name: string; street: string; town: string; postcode: string }
+export const defaultDetails: Details
 export type Draft = Details & {
   design: number; source: number; shipping: number; colour: number; label: string
   limited: boolean; amount: string; replacing: string | null; fromPhysical?: boolean

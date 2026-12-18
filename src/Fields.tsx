@@ -3,11 +3,16 @@ import { Button, Field, Input, MoneyInput } from '@transferwise/components'
 import type { Details } from './model.js'
 import './Order.css'
 
-const currency = { value: 'GBP', label: 'GBP', currency: 'GBP' }
+type AmountProps = { amount: string; change: (amount: string) => void }
 
-export function MonthlyLimit({ amount, change }: { amount: string; change: (amount: string) => void }) {
+export function MonthlyLimit(props: AmountProps) {
+  return <LimitAmount {...props} label="Monthly limit in GBP" code="GBP" />
+}
+
+export function LimitAmount({ amount, change, label, code }: AmountProps & { label: string; code: 'GBP' | 'EUR' }) {
+  const currency = { value: code, label: code, currency: code }
   return (
-    <Field label="Monthly limit in GBP">
+    <Field label={label}>
       <MoneyInput amount={amount ? Number(amount) : null} selectedCurrency={currency} currencies={[]}
         onAmountChange={value => change(value == null ? '' : String(value))} searchPlaceholder="" />
     </Field>
