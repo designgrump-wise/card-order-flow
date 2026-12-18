@@ -8,7 +8,7 @@ import { SheetSelect } from '../components/SheetSelect'
 import { LimitAmount, MonthlyLimit } from './Fields'
 import { validLimit } from './model.js'
 import {
-  businessProfile, choosePurpose, controlNames, controls, designs, enabled, locked,
+  businessProfile, cardName, cardNameLimit, choosePurpose, controlNames, controls, designs, enabled, locked,
   purposeFor, purposes, spendingSources, team, typeName,
   type Viewer, type Setup, type Control, type Purpose,
 } from './business'
@@ -119,8 +119,8 @@ export function CardControls({ setup, edit }: Editor) {
     <>
       <h1 className="np-text-title-screen">Set card controls</h1>
       <CardContainer spotlight="active" className="order-card order-card--form">
-        <Field label="Card label (optional)">
-          <Input type="text" maxLength={28} value={setup.label} onChange={e => edit({ label: e.target.value })} />
+        <Field label="Card name">
+          <Input type="text" maxLength={cardNameLimit} value={cardName(setup)} onChange={e => edit({ label: e.target.value })} />
         </Field>
       </CardContainer>
       {setup.kind === 'subscription' ? <CardContainer spotlight="active" className="order-card">

@@ -8,7 +8,7 @@ import { Section } from '../components/Section'
 import { TaskCard } from '../components/TaskCard'
 import { useRouteNavigation } from '../context/RouteNavigation'
 import { useBusiness } from './BusinessSession'
-import { controlNames, controls, designs, enabled, person, purposeFor, typeName, type Assignment, type Setup } from './business'
+import { cardName, controlNames, controls, designs, enabled, person, purposeFor, typeName, type Assignment, type Setup } from './business'
 
 export function BusinessHome() {
   const { viewer, pending, cards } = useBusiness()
@@ -67,13 +67,14 @@ export function TeamOrders() {
 }
 
 export function SetupSummary({ setup, edit }: { setup: Setup; edit?: () => void }) {
+  const name = cardName(setup).trim()
   return (
     <CardContainer className="order-card">
       <KeyValueRow label="Card setup" value={typeName[setup.kind] + ' card'}
         action={edit ? { label: 'Edit', onClick: edit } : undefined} />
       <KeyValueRow label="Purpose" value={purposeFor(setup)} />
       <KeyValueRow label="Spending from" value={setup.source} />
-      {setup.label.trim() && <KeyValueRow label="Card label" value={setup.label.trim()} />}
+      {name && <KeyValueRow label="Card name" value={name} />}
       {setup.kind === 'subscription' ? <>
         <KeyValueRow label="Vendor" value={setup.vendor.trim()} />
         <KeyValueRow label="Frequency" value={setup.frequency} />

@@ -29,6 +29,15 @@ export function purposeFor(setup: Setup): Purpose {
 
 export const person = (id: string | null) => team.find(member => member.id === id)
 export const holderName = (holder: Viewer) => holder === 'admin' ? businessProfile.admin : person(holder)!.name
+
+export const cardNameLimit = 32
+
+export function cardName(setup: Setup): string {
+  // Derive the suggestion until the user edits the field, including clearing it.
+  const firstName = holderName(setup.holder).split(' ')[0]
+  return setup.label ?? `${firstName}'s ${purposeFor(setup).toLowerCase()} card`
+}
+
 export const typeName = { physical: 'Physical', digital: 'Digital', subscription: 'Subscription' }
 export const designs = {
   physical: [
@@ -53,7 +62,7 @@ export type Setup = {
   kind: Kind
   purpose: Purpose
   source: string
-  label: string
+  label?: string
   vendor: string
   frequency: 'Monthly' | 'Yearly'
   subscriptionLimit: string
@@ -66,6 +75,7 @@ export type Setup = {
 }
 export type Assignment = Setup & {
   id: string
+  label: string
   admin: string
   status: 'pending' | 'active' | 'ordered'
   design: number
@@ -76,7 +86,7 @@ export function setupFor(holder: Viewer): Setup {
   const { street, town, postcode } = defaultDetails
   return {
     address: { street, town, postcode }, frequency: 'Monthly', subscriptionLimit: '300',
-    holder, kind: 'digital', purpose: 'General spending', source: 'Current account', label: '', vendor: '',
+    holder, kind: 'digital', purpose: 'General spending', source: 'Current account', vendor: '',
     limited: false, amount: '', allowed: holder === 'admin' ? designs.physical.map((_, i) => i) : [0], delivery: 'Standard post',
     switches: { wallet: true, atm: true, overseas: true, online: true, click: false, insecure: true },
   }
@@ -124,7 +134,7 @@ export function changeCards(cards: Assignment[], viewer: Viewer, action: Change)
     if (!designs[setup.kind][design] || (physical && !setup.allowed.includes(design))) return cards
     if (self && physical && !action.pinSet) return cards
     const order: Assignment = {
-      ...setup, purpose: purposeFor(setup), label: setup.label.trim(),
+      ...setup, purpose: purposeFor(setup), label: cardName(setup).trim(),
       vendor: setup.kind === 'subscription' ? setup.vendor.trim() : '',
       amount: setup.limited ? setup.amount : '',
       id: String(4000 + cards.length), admin: self ? businessProfile.admin : action.admin,

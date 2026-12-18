@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  asAccountCard, businessProfile, changeCards, choosePurpose, enabled, nextHolder, pendingFor,
-  purposeFor, purposes, readOrders, spendingSources,
+  asAccountCard, businessProfile, cardName, cardNameLimit, changeCards, choosePurpose, enabled, nextHolder, pendingFor,
+  purposeFor, purposes, readOrders, spendingSources, team,
   ready, setupFor, storageKey, visibleTo,
 } from '../src/business.ts'
 
@@ -12,6 +12,34 @@ const issue = (cards, holder, changes = {}) => changeCards(cards, 'admin', {
 const activate = (id, design = 0, pinSet = false) => ({ type: 'activate', id, design, pinSet })
 const ownOrder = (changes = {}, design = 0, pinSet = false) =>
   ({ type: 'orderSelf', setup: { ...setupFor('admin'), ...changes }, design, pinSet })
+
+test('the card name follows the purpose until the user edits it', () => {
+  const setup = setupFor('duane')
+  assert.equal(cardName(setup), "Duane's general spending card")
+  const travel = { ...setup, ...choosePurpose(setup.kind, 'Travel') }
+  assert.equal(cardName(travel), "Duane's travel card")
+  const online = choosePurpose(travel.kind, 'Online spending')
+  assert.equal(cardName({ ...travel, ...online }), "Duane's online spending card")
+  assert.equal(cardName({ ...travel, label: 'Flights', ...online }), 'Flights')
+  assert.equal(cardName({ ...travel, label: '' }), '')
+  for (const holder of ['admin', ...team.map(member => member.id)]) {
+    for (const purpose of purposes) {
+      const name = cardName({ ...setupFor(holder), ...choosePurpose('digital', purpose) })
+      assert.ok(name.length <= cardNameLimit, name)
+    }
+  }
+})
+
+test('own cards and team orders keep the name shown at review', () => {
+  const orders = issue([], 'duane', { purpose: 'Travel' })
+  assert.equal(orders[0].label, "Duane's travel card")
+  const [active] = changeCards(orders, 'duane', activate(orders[0].id))
+  assert.equal(cardName(active), "Duane's travel card")
+  const [own] = changeCards([], 'admin', ownOrder({ purpose: 'Team building' }))
+  assert.equal(own.label, "Todd's team building card")
+  const [custom] = issue([], 'kristine', { kind: 'subscription', vendor: 'Slack', label: '  Comms  ' })
+  assert.equal(custom.label, 'Comms')
+})
 
 test('own digital and subscription cards are ready without a teammate handoff', () => {
   const team = issue([], 'hal')
