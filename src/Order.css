@@ -25,10 +25,6 @@
   margin-bottom: var(--size-16);
 }
 
-.order-fields--intro > .order-card {
-  margin-top: var(--size-16);
-}
-
 .order-fields--review {
   gap: var(--size-24);
 }
@@ -52,6 +48,16 @@
   padding-top: calc(var(--size-4) - 1px);
 }
 
+.order-review__heading {
+  justify-content: space-between;
+  gap: var(--size-8);
+}
+
+.order-review__heading > h2 {
+  margin: 0;
+}
+
+.order-review__heading,
 .order-card > h2 {
   display: flex;
   align-items: center;
@@ -128,6 +134,82 @@ html.keyboard-open .order-details-form > .footer-bar {
   padding-bottom: var(--size-16);
 }
 
+/* Physical setup and PIN (5099:53723 and 5099:54210). EmptyState supplies
+   the display heading, text styles and 32px gap before the checklist. */
+.order-page--intro .card-order__scroll,
+.order-page--pin .card-order__scroll,
+.order-page--review .card-order__scroll {
+  padding-top: calc(var(--chrome-bar-top) + var(--chrome-bar-h) + var(--size-8));
+}
+
+.order-fields--intro .order-intro {
+  width: 100%;
+  padding: 0;
+}
+
+.order-intro .empty-state__illustration {
+  margin-bottom: var(--size-24);
+}
+
+.order-intro__card {
+  display: block;
+  width: min(248px, 100%);
+  height: auto;
+}
+
+.order-intro .empty-state__heading,
+.order-intro .empty-state__body {
+  padding-inline: var(--size-16);
+}
+
+.order-intro .empty-state__body {
+  margin-top: var(--size-8);
+}
+
+.order-fields--pin > h1 {
+  margin-bottom: var(--size-16);
+}
+
+.order-pin {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--size-12);
+  padding-inline: var(--size-16);
+}
+
+.order-pin > input {
+  width: 100%;
+  min-width: 0;
+  height: var(--size-48);
+  padding-inline: var(--size-4);
+  text-align: center;
+}
+
+.order-fields--pin > p {
+  text-align: center;
+  color: var(--color-content-secondary);
+}
+
+.order-page--intro > .footer-bar,
+.order-page--pin > .footer-bar {
+  border-top: 0;
+  padding-block: var(--size-16) var(--standalone-bottom-controls, calc(var(--safe-bottom) + var(--size-16)));
+}
+
+html.keyboard-open .order-page--pin > .footer-bar {
+  margin-bottom: var(--keyboard-height);
+  padding-bottom: var(--size-16);
+}
+
+.order-review__thumbnail.card-thumb {
+  width: var(--size-64);
+  margin-inline-end: 0;
+}
+
+.order-option-avatar {
+  flex-shrink: 0;
+}
+
 /* The three order confirmations share the same artwork position and two-action footer. */
 .order-flow .success-screen__column {
   justify-content: flex-start;
@@ -147,9 +229,13 @@ html.keyboard-open .order-details-form > .footer-bar {
 }
 
 /* Figma uses 52/42.2 on a 393px phone. Keep “replacement” together on narrower phones. */
+.order-intro .empty-state__heading,
 .order-flow .success-screen__title {
   font-size: min(var(--ios-display-size), 13.25vw);
   line-height: 0.812;
+}
+
+.order-flow .success-screen__title {
   text-wrap: balance;
 }
 

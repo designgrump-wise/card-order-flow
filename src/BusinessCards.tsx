@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { BottomSheet } from '../components/BottomSheet'
 import { Button, CardContainer, List, ListItem } from '@transferwise/components'
-import { CardWise } from '@transferwise/icons'
+import { CardWise, Check, Cross } from '@transferwise/icons'
 import { CardThumbnail } from '../components/CardThumbnail'
 import { KeyValueRow } from '../components/KeyValueRow'
 import { Section } from '../components/Section'
 import { TaskCard } from '../components/TaskCard'
 import { useRouteNavigation } from '../context/RouteNavigation'
 import { useBusiness } from './BusinessSession'
-import { controlNames, controls, designs, enabled, person, typeName, type Assignment, type Setup } from './business'
+import { controlNames, controls, designs, enabled, person, purposeFor, typeName, type Assignment, type Setup } from './business'
 
 export function BusinessHome() {
   const { viewer, pending, cards } = useBusiness()
@@ -71,6 +71,7 @@ export function SetupSummary({ setup, edit }: { setup: Setup; edit?: () => void 
     <CardContainer className="order-card">
       <KeyValueRow label="Card setup" value={typeName[setup.kind] + ' card'}
         action={edit ? { label: 'Edit', onClick: edit } : undefined} />
+      <KeyValueRow label="Purpose" value={purposeFor(setup)} />
       <KeyValueRow label="Spending from" value={setup.source} />
       {setup.label.trim() && <KeyValueRow label="Card label" value={setup.label.trim()} />}
       {setup.kind === 'subscription' ? <>
@@ -78,10 +79,17 @@ export function SetupSummary({ setup, edit }: { setup: Setup; edit?: () => void 
         <KeyValueRow label="Frequency" value={setup.frequency} />
         <KeyValueRow label="Limit" value={setup.subscriptionLimit + ' EUR'} />
       </> : <KeyValueRow label="Monthly limit" value={setup.limited ? setup.amount + ' GBP' : 'No card limit'} />}
-      <div className="order-fields">
-        {controls.map(key => <KeyValueRow key={key} layout="inline" label={controlNames[key]}
-          value={enabled(setup, key) ? 'On' : 'Off'} />)}
-      </div>
+      <List>
+        {controls.map(key => {
+          const on = enabled(setup, key)
+          const Icon = on ? Check : Cross
+          return <ListItem key={key} title={controlNames[key]} paddingY={8}
+            media={<ListItem.AvatarView size={24} role="img" aria-label={on ? 'On' : 'Off'}
+              style={{ border: 'none', color: on ? 'var(--color-sentiment-positive)' : 'var(--color-sentiment-negative)' }}>
+              <Icon size={16} />
+            </ListItem.AvatarView>} />
+        })}
+      </List>
     </CardContainer>
   )
 }

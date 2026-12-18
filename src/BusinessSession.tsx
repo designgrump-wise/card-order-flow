@@ -1,7 +1,8 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useDataset } from '../context/Dataset'
+import { usePrototypeNames } from '../context/PrototypeNames'
 import {
-  asAccountCard, changeCards, nextHolder, pendingFor, person, readOrders, storageKey, visibleTo,
+  asAccountCard, businessProfile, changeCards, nextHolder, pendingFor, person, readOrders, storageKey, visibleTo,
   type Change, type Viewer,
 } from './business'
 
@@ -59,6 +60,9 @@ function DatasetOrders({ dataset, children }: { dataset: string; children: React
 
 export function BusinessSession({ children }: { children: ReactNode }) {
   const { dataset } = useDataset()
+  const { setBusinessName } = usePrototypeNames()
+  // Seed the preview once. Later edits in Mobile settings still work.
+  useLayoutEffect(() => { setBusinessName(businessProfile.company) }, [setBusinessName])
   return <DatasetOrders key={dataset} dataset={dataset}>{children}</DatasetOrders>
 }
 

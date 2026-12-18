@@ -1,23 +1,23 @@
 import { useRef, useState } from 'react'
-import { Button, CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
+import { Button, CardContainer, List, ListItem } from '@transferwise/components'
+import { CardDetail, CardWise, Dial, House } from '@transferwise/icons'
 import { Illustration } from '@wise/art'
 import { BottomSheet } from '../components/BottomSheet'
 import { CardThumbnail } from '../components/CardThumbnail'
 import { FlowHeader } from '../components/FlowHeader'
 import { FooterBar } from '../components/FooterBar'
-import { KeyValueRow } from '../components/KeyValueRow'
 import { StepStack, type StepMotion } from '../components/StepStack'
 import { SuccessHeader, SuccessScreen } from '../components/success/SuccessScreen'
-import { usePrototypeNames } from '../context/PrototypeNames'
 import { useFlowStepBack } from '../navigation/flowBack'
 import { CardOrderFlow } from '../pages/cards/order/CardOrderFlow'
 import { CardPromotionPill, DesignDots, TiltedCards } from '../pages/cards/order/CardOrderPages'
 import { useBusiness } from './BusinessSession'
 import { SetupSummary } from './BusinessCards'
+import { CardPin, PhysicalIntro } from './PhysicalSetup'
 import { CardControls, CardSetup, ChooseHolder, DeliveryOptions } from './BusinessSetup'
 import { EditDetailsSheet } from './Fields'
 import type { Details } from './model.js'
-import { designs, enabled, person, ready, setupFor, type Assignment, type Setup } from './business'
+import { businessProfile, designs, enabled, person, ready, setupFor, typeName, type Assignment, type Setup } from './business'
 import './Order.css'
 
 type Props = {
@@ -54,14 +54,14 @@ type Page = 'choose' | 'setup' | 'controls' | 'delivery' | 'intro' | 'design' | 
 
 function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Assignment; self?: () => void }) {
   const { submit, error } = useBusiness()
-  const { consumerName } = usePrototypeNames()
   const [draft, setDraft] = useState(() => setupFor('duane'))
   const setup = card ?? draft
   const edit = (changes: Partial<Setup>) => setDraft(previous => ({ ...previous, ...changes }))
   const physical = setup.kind === 'physical'
   const recipient = person(setup.holder)!.name
   const [design, setDesign] = useState(card?.design ?? 0)
-  const [pin, setPin] = useState('')
+  const [pin, setPin] = useState(['', '', '', ''])
+  const pinSet = pin.length === 4 && pin.every(digit => /^[0-9]$/.test(digit))
   const [delivery, setDelivery] = useState<Details>(() => ({ ...setup.address, name: recipient }))
   const details = card ? delivery : { ...setup.address, name: recipient }
   const [sheet, setSheet] = useState<'address' | 'name' | 'wallet' | null>(null)
@@ -77,7 +77,7 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
   const review = page === 'review'
   const success = page === 'success'
   const valid = (page !== 'setup' || !physical || setup.allowed.length > 0) &&
-    (page !== 'controls' || ready(setup)) && (page !== 'pin' || pin.length === 4)
+    (page !== 'controls' || ready(setup)) && (page !== 'pin' || pinSet)
   const wallet = !!card && enabled(card, 'wallet')
 
   function go(next: Page, direction: StepMotion = 'push') {
@@ -106,10 +106,10 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
     if (!valid || confirmed.current || closing.current) return
     if (!review) return go(pages[index + 1])
     if (!submit(card
-      ? { type: 'activate', id: card.id, design, pinSet: pin.length === 4, delivery: physical ? details : undefined }
-      : { type: 'issue', setup, admin: consumerName })) return
+      ? { type: 'activate', id: card.id, design, pinSet, delivery: physical ? details : undefined }
+      : { type: 'issue', setup, admin: businessProfile.admin })) return
     confirmed.current = true
-    setPin('')
+    setPin([])
     go('success')
   }
 
@@ -134,8 +134,8 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
   return (
     <>
       <StepStack stepKey={page} motion={motion} className="order-flow" success={confirmation}>
-        <div className="card-order footer-page">
-          <FlowHeader onClose={back} onBack={index > 0 ? back : undefined} />
+        <div className={'card-order footer-page order-page--' + page}>
+          <FlowHeader onClose={back} onBack={index > 0 || page === 'intro' ? back : undefined} />
           <main className="card-order__scroll">
             <div className={`order-fields order-fields--${page}`}>
               {page === 'choose' && self && <ChooseHolder self={self} choose={holder => {
@@ -147,33 +147,40 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
               {page === 'delivery' && <DeliveryOptions setup={setup} edit={edit} changeAddress={() => setSheet('address')} />}
               {page === 'intro' && <PhysicalIntro />}
               {page === 'design' && card && <Design card={card} selected={design} choose={setDesign} />}
-              {page === 'pin' && <>
-                <h1 className="np-text-title-screen">Set a 4-digit PIN for your card</h1>
-                <Field label="Demo PIN">
-                  <Input type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin}
-                    onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 4))} />
-                </Field>
-                <p className="np-text-body-default">Use a made-up PIN for this preview.</p>
-              </>}
+              {page === 'pin' && <CardPin digits={pin} change={setPin} />}
               {review && <>
                 <h1 className="np-text-title-screen">Review the card</h1>
-                {(!card || setup.kind !== 'subscription') && <div>
-                  {!card ? <KeyValueRow label="Cardholder" value={recipient}
-                    action={{ label: 'Edit', onClick: () => go('choose', 'pop') }} /> :
-                    <KeyValueRow label="Design" value={designs[setup.kind][design].name}
-                      action={{ label: 'Edit', onClick: () => go('design', 'pop') }} />}
+                {(!card || setup.kind !== 'subscription') && <List>
+                  {!card ? <ListItem inverted subtitle="Cardholder" title={recipient}
+                    media={<ListItem.AvatarView size={40} profileName={recipient} />}
+                    control={<ListItem.Button priority="secondary-neutral" onClick={() => go('choose', 'pop')}>Edit</ListItem.Button>} /> :
+                    <ListItem inverted subtitle="Card type" title={typeName[setup.kind] + ' ' + designs[setup.kind][design].name}
+                      media={<CardThumbnail className="order-review__thumbnail" image={designs[setup.kind][design].image} />}
+                      control={<ListItem.Button priority="secondary-neutral" onClick={() => go('design', 'pop')}>Edit</ListItem.Button>} />}
                   {physical && card && <>
-                    <KeyValueRow label="Name on card" value={details.name}
-                      action={{ label: 'Edit', onClick: () => setSheet('name') }} />
-                    <KeyValueRow label="PIN" value="••••" action={{ label: 'Edit', onClick: () => go('pin', 'pop') }} />
+                    <ListItem inverted subtitle="Name on card" title={details.name}
+                      media={<ListItem.AvatarView size={40}><CardDetail size={24} /></ListItem.AvatarView>}
+                      control={<ListItem.Button priority="secondary-neutral" onClick={() => setSheet('name')}>Edit</ListItem.Button>} />
+                    <ListItem inverted subtitle="PIN" title="••••"
+                      media={<ListItem.AvatarView size={40}><Dial size={24} /></ListItem.AvatarView>}
+                      control={<ListItem.Button priority="secondary-neutral" onClick={() => go('pin', 'pop')}>Edit</ListItem.Button>} />
                   </>}
-                </div>}
+                </List>}
                 {physical && <CardContainer className="order-card">
-                  <KeyValueRow label="Delivery details" value={[details.street, details.town, details.postcode].join(', ')}
-                    action={{ label: 'Edit', onClick: () => card ? setSheet('address') : go('delivery', 'pop') }} />
-                  <KeyValueRow label="Delivery method" value={setup.delivery === 'Express' ? 'Express · 4.99 GBP' : 'Standard post · Free'} />
-                  <KeyValueRow label={card ? 'Card price' : 'Available designs'} value={card ? designs.physical[design].fee :
-                    setup.allowed.map(i => designs.physical[i].name + ' · ' + designs.physical[i].fee).join(', ')} />
+                  <div className="order-review__heading">
+                    <h2 className="np-text-body-default">Delivery details</h2>
+                    <Button v2 size="sm" priority="secondary-neutral"
+                      onClick={() => card ? setSheet('address') : go('delivery', 'pop')}>Edit</Button>
+                  </div>
+                  <List>
+                    <ListItem inverted subtitle="Deliver to" title={[details.street, details.town, details.postcode].join(', ')}
+                      media={<ListItem.AvatarView size={32}><House size={24} /></ListItem.AvatarView>} />
+                    <ListItem inverted subtitle="Delivery method" title={setup.delivery === 'Express' ? 'Express · 4.99 GBP' : 'Standard post · Free'}
+                      media={<ListItem.AvatarView size={32}><House size={24} /></ListItem.AvatarView>} />
+                    <ListItem inverted subtitle={card ? 'Card price' : 'Available designs'}
+                      title={card ? designs.physical[design].fee : setup.allowed.map(i => designs.physical[i].name + ' · ' + designs.physical[i].fee).join(', ')}
+                      media={<ListItem.AvatarView size={32}><CardWise size={24} /></ListItem.AvatarView>} />
+                  </List>
                 </CardContainer>}
                 <SetupSummary setup={setup} edit={card ? undefined : () => go('setup', 'pop')} />
                 {error && <p className="np-text-body-default" role="alert">{error}</p>}
@@ -181,9 +188,11 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
             </div>
           </main>
           {page !== 'choose' && <FooterBar>
-            <Button v2 size="lg" priority="primary" block disabled={!valid} onClick={next}>
-              {!review ? 'Continue' : !card ? 'Order card' : physical ? 'Confirm delivery' : 'Activate card'}
-            </Button>
+            <div data-keyboard-footer={page === 'pin' ? '' : undefined}>
+              <Button v2 size="lg" priority="primary" block disabled={!valid} onClick={next}>
+                {!review ? 'Continue' : !card ? 'Order card' : physical ? 'Confirm delivery' : 'Activate card'}
+              </Button>
+            </div>
           </FooterBar>}
         </div>
       </StepStack>
@@ -208,20 +217,6 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
       </BottomSheet>
     </>
   )
-}
-
-function PhysicalIntro() {
-  return <>
-    <h1 className="np-text-title-screen">Set up your card</h1>
-    <p className="np-text-body-large">We need a few details before we can send your card.</p>
-    <CardContainer spotlight="active" className="order-card order-card--list">
-      <List>
-        <ListItem title="Choose your card design" />
-        <ListItem title="Set your PIN" />
-        <ListItem title="Confirm your name and delivery address" />
-      </List>
-    </CardContainer>
-  </>
 }
 
 function Design({ card, selected, choose }: { card: Assignment; selected: number; choose: (i: number) => void }) {

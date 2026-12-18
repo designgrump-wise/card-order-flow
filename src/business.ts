@@ -1,5 +1,7 @@
 import { validLimit, defaultDetails, type Details } from './model.js'
 
+export const businessProfile = { admin: 'Todd Hunter', company: 'Shell Corp' } as const
+
 // The preview identities are the four cardholders in the Figma picker. They
 // aren't account types. Every business dataset keeps its own Admin and orders.
 export const team = [
@@ -11,6 +13,20 @@ export const team = [
 export type Holder = typeof team[number]['id']
 export type Viewer = 'admin' | Holder
 export type Kind = 'physical' | 'digital' | 'subscription'
+export const purposes = ['General spending', 'Subscription', 'Online spending', 'Travel', 'Team building', 'Other'] as const
+export type Purpose = typeof purposes[number]
+export const spendingSources = ['Current account', 'Design', 'Operations', 'Engineering', 'Leadership'] as const
+
+export function choosePurpose(kind: Kind, purpose: Purpose): Pick<Setup, 'kind' | 'purpose'> {
+  // Only subscriptions require a digital card. Preserve a chosen physical format otherwise.
+  return { purpose, kind: purpose === 'Subscription' ? 'subscription' : kind === 'physical' ? 'physical' : 'digital' }
+}
+
+export function purposeFor(setup: Setup): Purpose {
+  // Older orders in session storage only recorded the format.
+  return setup.kind === 'subscription' ? 'Subscription' : setup.purpose ?? 'General spending'
+}
+
 export const person = (id: string | null) => team.find(member => member.id === id)
 export const typeName = { physical: 'Physical', digital: 'Digital', subscription: 'Subscription' }
 export const designs = {
@@ -34,6 +50,7 @@ export const controls = Object.keys(controlNames) as Control[]
 export type Setup = {
   holder: Holder
   kind: Kind
+  purpose: Purpose
   source: string
   label: string
   vendor: string
@@ -58,7 +75,7 @@ export function setupFor(holder: Holder): Setup {
   const { street, town, postcode } = defaultDetails
   return {
     address: { street, town, postcode }, frequency: 'Monthly', subscriptionLimit: '300',
-    holder, kind: 'digital', source: 'Current account', label: '', vendor: '',
+    holder, kind: 'digital', purpose: 'General spending', source: 'Current account', label: '', vendor: '',
     limited: false, amount: '', allowed: [0], delivery: 'Standard post',
     switches: { wallet: true, atm: true, overseas: true, online: true, click: false, insecure: true },
   }
@@ -99,7 +116,7 @@ export function changeCards(cards: Assignment[], viewer: Viewer, action: Change)
     if (viewer !== 'admin' || !ready(action.setup)) return cards
     const setup = action.setup
     const order: Assignment = {
-      ...setup, label: setup.label.trim(),
+      ...setup, purpose: purposeFor(setup), label: setup.label.trim(),
       vendor: setup.kind === 'subscription' ? setup.vendor.trim() : '',
       amount: setup.limited ? setup.amount : '',
       id: String(4000 + cards.length), admin: action.admin, status: 'pending',
@@ -131,7 +148,7 @@ export function asAccountCard(card: Assignment) {
   return {
     lastFour: card.id, image: designs[card.kind][card.design].image,
     type: card.kind === 'physical' ? 'physical' as const : 'digital' as const,
-    accountNameKey: card.source === 'Current account' ? 'home.currentAccount' : 'home.taxes',
+    accountNameKey: card.source === 'Current account' ? 'home.currentAccount' : card.source,
     accountSubPageType: card.source === 'Current account' ? 'account' : 'group-account',
     needsActivation: card.status === 'ordered',
     holders: [person(card.holder)!.name],
@@ -144,7 +161,11 @@ export const storageKey = (dataset: string) => 'card-order:team:v2:' + dataset
 export function readOrders(dataset: string): Assignment[] {
   try {
     const orders = JSON.parse(sessionStorage.getItem(storageKey(dataset)) || '[]')
-    return Array.isArray(orders) ? orders.filter(card => person(card?.holder) && designs[card.kind as Kind]?.[card.design] && card.switches) : []
+    if (!Array.isArray(orders)) return []
+    return orders
+      .filter(card => person(card?.holder) && designs[card.kind as Kind]?.[card.design] && card.switches)
+      // Keep existing orders in this tab when upgrading from Mobile's default profile.
+      .map(card => card.admin === 'Connor Barry' ? { ...card, admin: businessProfile.admin } : card)
   } catch {
     return []
   }

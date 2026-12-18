@@ -1,14 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  asAccountCard, changeCards, enabled, nextHolder, pendingFor, readOrders,
+  asAccountCard, businessProfile, changeCards, choosePurpose, enabled, nextHolder, pendingFor,
+  purposeFor, purposes, readOrders, spendingSources,
   ready, setupFor, storageKey, visibleTo,
 } from '../src/business.ts'
 
 const issue = (cards, holder, changes = {}) => changeCards(cards, 'admin', {
-  type: 'issue', admin: 'Connor Barry', setup: { ...setupFor(holder), ...changes },
+  type: 'issue', admin: businessProfile.admin, setup: { ...setupFor(holder), ...changes },
 })
 const activate = (id, design = 0, pinSet = false) => ({ type: 'activate', id, design, pinSet })
+
+test('the business profile and spending choices survive the handoff to the cardholder', () => {
+  assert.deepEqual(businessProfile, { admin: 'Todd Hunter', company: 'Shell Corp' })
+  assert.deepEqual(spendingSources, ['Current account', 'Design', 'Operations', 'Engineering', 'Leadership'])
+  assert.deepEqual(purposes, ['General spending', 'Subscription', 'Online spending', 'Travel', 'Team building', 'Other'])
+  for (const source of spendingSources) for (const purpose of purposes) {
+    const changes = choosePurpose('physical', purpose)
+    const [card] = issue([], 'duane', { ...changes, source, vendor: '1Password' })
+    assert.equal(card.kind, purpose === 'Subscription' ? 'subscription' : 'physical')
+    const [activated] = changeCards([card], 'duane', activate(card.id, 0, true))
+    assert.equal(activated.admin, 'Todd Hunter')
+    assert.equal(purposeFor(activated), purpose)
+    assert.equal(activated.source, source)
+    assert.equal(asAccountCard(activated).accountNameKey, source === 'Current account' ? 'home.currentAccount' : source)
+  }
+  assert.deepEqual(choosePurpose('subscription', 'Travel'), { kind: 'digital', purpose: 'Travel' })
+})
 
 test('only the Admin can provision, only the assigned cardholder can activate, and only once', () => {
   const draft = setupFor('duane')
@@ -109,6 +127,13 @@ test('switching business presets scopes the handoff and selects the latest recip
   const active = changeCards(orders, 'kristine', activate(orders[0].id))
   values.set(storageKey('power'), JSON.stringify(active))
   assert.equal(nextHolder('power'), 'hal')
+  const legacy = { ...orders[0], admin: 'Connor Barry' }
+  delete legacy.purpose
+  values.set(storageKey('common'), JSON.stringify([legacy]))
+  const [restored] = readOrders('common')
+  assert.equal(restored.admin, 'Todd Hunter')
+  assert.equal(restored.holder, 'kristine')
+  assert.equal(purposeFor(restored), 'General spending')
   values.set(storageKey('common'), '{')
   assert.deepEqual(readOrders('common'), [])
 })

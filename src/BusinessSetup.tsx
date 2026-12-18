@@ -1,30 +1,28 @@
-import { CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
+import { AvatarView, CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
+import { Briefcase, Calendar, Cog, Edit, FastFlag, Globe, Laptop, People, Plane, ShoppingBag, Star } from '@transferwise/icons'
 import { CardThumbnail } from '../components/CardThumbnail'
 import { GlassSwitch } from '../components/GlassSwitch'
 import { KeyValueRow } from '../components/KeyValueRow'
 import { OptionRow } from '../components/OptionRow'
 import { SheetSelect } from '../components/SheetSelect'
-import { useLanguage } from '../context/Language'
-import { usePrototypeNames } from '../context/PrototypeNames'
-import { useVisibleAccounts } from '../hooks/useAccountRegistry'
 import { LimitAmount, MonthlyLimit } from './Fields'
 import { validLimit } from './model.js'
 import {
-  controlNames, controls, designs, enabled, locked, team, typeName,
-  type Holder, type Setup, type Control,
+  businessProfile, choosePurpose, controlNames, controls, designs, enabled, locked,
+  purposeFor, purposes, spendingSources, team, typeName,
+  type Holder, type Setup, type Control, type Purpose,
 } from './business'
 
 type Editor = { setup: Setup; edit: (changes: Partial<Setup>) => void }
 
 export function ChooseHolder({ choose, self }: { choose: (holder: Holder) => void; self: () => void }) {
-  const { consumerName } = usePrototypeNames()
   return (
     <>
       <h1 className="np-text-title-screen">Choose a cardholder</h1>
       <CardContainer className="order-card">
         <h2 className="np-text-body-default">You</h2>
         <List>
-          <OptionRow title={consumerName} media={<ListItem.AvatarView size={48} profileName={consumerName} />}
+          <OptionRow title={businessProfile.admin} media={<ListItem.AvatarView size={48} profileName={businessProfile.admin} />}
             control={<ListItem.Navigation onClick={self} />} />
         </List>
       </CardContainer>
@@ -41,24 +39,42 @@ export function ChooseHolder({ choose, self }: { choose: (holder: Holder) => voi
   )
 }
 
+const purposeIcons = {
+  'General spending': ShoppingBag, Subscription: Calendar, 'Online spending': Globe,
+  Travel: Plane, 'Team building': People, Other: Briefcase,
+}
+const sourceIcons = { 'Current account': FastFlag, Design: Edit, Operations: Cog, Engineering: Laptop, Leadership: Star }
+
+function pickerOption<T extends string>(title: T, Icon: typeof ShoppingBag, type: 'purpose' | 'source') {
+  const style = type === 'purpose'
+    ? { backgroundColor: 'var(--color-dark-gold)', color: 'var(--color-bright-yellow)' }
+    : { backgroundColor: 'var(--color-forest-green)', color: 'var(--color-bright-green)' }
+  return {
+    value: title, title,
+    icon: <AvatarView size={24} className="order-option-avatar" style={style} aria-hidden="true"><Icon size={16} /></AvatarView>,
+    media: <ListItem.AvatarView size={32} className="order-option-avatar" style={style} aria-hidden="true"><Icon size={24} /></ListItem.AvatarView>,
+  }
+}
+
+const purposeOptions = purposes.map(title => pickerOption(title, purposeIcons[title], 'purpose'))
+const sourceOptions = spendingSources.map(title => pickerOption(title, sourceIcons[title], 'source'))
+
 export function CardSetup({ setup, edit }: Editor) {
-  const { tData } = useLanguage()
-  const group = useVisibleAccounts('business').find(account => account.subPageType === 'group-account')
-  const sources = group ? ['Current account', tData(group.nameKey)] : ['Current account']
   const subscription = setup.kind === 'subscription'
+  const purposeLabel = 'What will the card be used for?'
   return (
     <>
       <h1 className="np-text-title-screen">Set up the card</h1>
-      <CardContainer spotlight="active" className="order-card order-card--form">
-        <SheetSelect<string> variant="sheet" name="purpose" label="What will the card be used for?"
-          options={[{ value: 'general', title: 'General spending' }, { value: 'subscription', title: 'Subscription' }]}
-          value={subscription ? 'subscription' : 'general'}
-          onChange={value => edit({ kind: value === 'subscription' ? 'subscription' : 'digital' })} />
+      <CardContainer spotlight="active" className="order-card" role="group" aria-label={purposeLabel}>
+        <h2 className="np-text-body-default">{purposeLabel}</h2>
+        <SheetSelect<Purpose> variant="sheet" name="purpose" sheetTitle={purposeLabel}
+          options={purposeOptions} value={purposeFor(setup)}
+          onChange={purpose => edit(choosePurpose(setup.kind, purpose))} />
       </CardContainer>
-      <CardContainer spotlight="active" className="order-card order-card--form">
-        <SheetSelect<string> variant="sheet" name="source" label="Spending from"
-          options={sources.map(title => ({ title, value: title }))} value={setup.source}
-          onChange={source => edit({ source })} />
+      <CardContainer spotlight="active" className="order-card">
+        <h2 className="np-text-body-default">Spending from</h2>
+        <SheetSelect<string> variant="sheet" name="source" label="Choose account or group" sheetTitle="Spending from"
+          options={sourceOptions} value={setup.source} onChange={source => edit({ source })} />
       </CardContainer>
       <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Format</h2>
