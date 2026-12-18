@@ -10,28 +10,28 @@ import { validLimit } from './model.js'
 import {
   businessProfile, choosePurpose, controlNames, controls, designs, enabled, locked,
   purposeFor, purposes, spendingSources, team, typeName,
-  type Holder, type Setup, type Control, type Purpose,
+  type Viewer, type Setup, type Control, type Purpose,
 } from './business'
 
 type Editor = { setup: Setup; edit: (changes: Partial<Setup>) => void }
 
-export function ChooseHolder({ choose, self }: { choose: (holder: Holder) => void; self: () => void }) {
+export function ChooseHolder({ choose }: { choose: (holder: Viewer) => void }) {
   return (
     <>
       <h1 className="np-text-title-screen">Choose a cardholder</h1>
-      <CardContainer className="order-card">
+      <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">You</h2>
         <List>
-          <OptionRow title={businessProfile.admin} media={<ListItem.AvatarView size={48} profileName={businessProfile.admin} />}
-            control={<ListItem.Navigation onClick={self} />} />
+          <OptionRow title={businessProfile.admin} media={<ListItem.AvatarView size={32} profileName={businessProfile.admin} />}
+            control={<ListItem.Navigation onClick={() => choose('admin')} />} />
         </List>
       </CardContainer>
-      <CardContainer className="order-card">
+      <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Your team</h2>
         <p className="np-text-body-default">These team members have permission to pay by card.</p>
         <List>
           {team.map(({ id, name }) => <OptionRow key={id} title={name}
-            media={<ListItem.AvatarView size={48} profileName={name} />}
+            media={<ListItem.AvatarView size={32} profileName={name} />}
             control={<ListItem.Navigation onClick={() => choose(id)} />} />)}
         </List>
       </CardContainer>
@@ -90,7 +90,7 @@ export function CardSetup({ setup, edit }: Editor) {
           })}
         </List>
       </CardContainer>
-      {setup.kind === 'physical' && <CardContainer spotlight="active" className="order-card">
+      {setup.kind === 'physical' && setup.holder !== 'admin' && <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Which designs can they choose from?</h2>
         <List>
           {designs.physical.map((design, index) => {

@@ -17,7 +17,7 @@ import { CardPin, PhysicalIntro } from './PhysicalSetup'
 import { CardControls, CardSetup, ChooseHolder, DeliveryOptions } from './BusinessSetup'
 import { EditDetailsSheet } from './Fields'
 import type { Details } from './model.js'
-import { businessProfile, designs, enabled, person, ready, setupFor, typeName, type Assignment, type Setup } from './business'
+import { businessProfile, designs, enabled, holderName, ready, setupFor, typeName, type Assignment, type Setup } from './business'
 import './Order.css'
 
 type Props = {
@@ -32,7 +32,6 @@ export function BusinessFlow(props: Props) {
   // Snapshot this assignment. Activation removes it from pending immediately,
   // but the success screen still belongs to this card, even with several waiting.
   const [card] = useState(() => pending.find(item => item.id === selected) ?? pending[0])
-  const [self, setSelf] = useState(false)
   if (viewer !== 'admin') {
     if (card && card.holder === viewer) return <Wizard {...props} card={card} />
     return <div className="card-order footer-page">
@@ -43,42 +42,55 @@ export function BusinessFlow(props: Props) {
       </main>
     </div>
   }
-  if (self || (props.initialStep && props.initialStep !== 'card-types')) {
+  if (props.initialStep && props.initialStep !== 'card-types') {
     return <CardOrderFlow accountType="business" initialStep={props.initialStep}
-      onClose={self ? () => setSelf(false) : props.onClose} openTab={props.openTab} />
+      onClose={props.onClose} openTab={props.openTab} />
   }
-  return <Wizard {...props} self={() => setSelf(true)} />
+  return <Wizard {...props} />
 }
 
 type Page = 'choose' | 'setup' | 'controls' | 'delivery' | 'intro' | 'design' | 'pin' | 'review' | 'success'
 
-function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Assignment; self?: () => void }) {
-  const { submit, error } = useBusiness()
-  const [draft, setDraft] = useState(() => setupFor('duane'))
+function Wizard({ card, onClose, openTab, showTeam }: Props & { card?: Assignment }) {
+  const { submit, error, selected } = useBusiness()
+  const [draft, setDraft] = useState(() => setupFor('admin'))
   const setup = card ?? draft
-  const edit = (changes: Partial<Setup>) => setDraft(previous => ({ ...previous, ...changes }))
+  const self = setup.holder === 'admin'
+  const forTeam = !card && !self
   const physical = setup.kind === 'physical'
-  const recipient = person(setup.holder)!.name
+  const recipient = holderName(setup.holder)
   const [design, setDesign] = useState(card?.design ?? 0)
   const [pin, setPin] = useState(['', '', '', ''])
   const pinSet = pin.length === 4 && pin.every(digit => /^[0-9]$/.test(digit))
   const [delivery, setDelivery] = useState<Details>(() => ({ ...setup.address, name: recipient }))
-  const details = card ? delivery : { ...setup.address, name: recipient }
+  const details = card ? delivery : { ...setup.address, name: self ? delivery.name : recipient }
+  function edit(changes: Partial<Setup>) {
+    if (changes.kind && changes.kind !== setup.kind) {
+      setDesign(0)
+      setPin(['', '', '', ''])
+    }
+    setDraft(previous => ({ ...previous, ...changes }))
+  }
   const [sheet, setSheet] = useState<'address' | 'name' | 'wallet' | null>(null)
   const [motion, setMotion] = useState<StepMotion>('none')
   const [page, setPage] = useState<Page>(() => !card ? 'choose' :
     physical ? 'intro' : card.kind === 'digital' ? 'design' : 'review')
   const confirmed = useRef(false)
   const closing = useRef(false)
-  const pages: Page[] = card
-    ? physical ? ['intro', 'design', 'pin', 'review'] : card.kind === 'digital' ? ['design', 'review'] : ['review']
-    : physical ? ['choose', 'setup', 'controls', 'delivery', 'review'] : ['choose', 'setup', 'controls', 'review']
+  const pages: Page[] = []
+  if (!card) pages.push('choose', 'setup', 'controls')
+  if (card && physical) pages.push('intro')
+  if (!forTeam && setup.kind !== 'subscription') pages.push('design')
+  if (!forTeam && physical) pages.push('pin')
+  if (!card && physical) pages.push('delivery')
+  pages.push('review')
   const index = pages.indexOf(page)
   const review = page === 'review'
   const success = page === 'success'
   const valid = (page !== 'setup' || !physical || setup.allowed.length > 0) &&
-    (page !== 'controls' || ready(setup)) && (page !== 'pin' || pinSet)
-  const wallet = !!card && enabled(card, 'wallet')
+    (page !== 'controls' || ready(setup, self ? 'self' : 'team')) && (page !== 'pin' || pinSet)
+  const wallet = !forTeam && enabled(setup, 'wallet')
+  const walletCardId = card?.id ?? selected
 
   function go(next: Page, direction: StepMotion = 'push') {
     setMotion(direction)
@@ -87,8 +99,8 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
   function finish(tab: 'Home' | 'Cards') {
     if (closing.current) return
     closing.current = true
-    if (card) openTab(tab)
-    else showTeam()
+    if (forTeam) showTeam()
+    else openTab(tab)
     onClose()
   }
   function back() {
@@ -105,9 +117,12 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
   function next() {
     if (!valid || confirmed.current || closing.current) return
     if (!review) return go(pages[index + 1])
-    if (!submit(card
-      ? { type: 'activate', id: card.id, design, pinSet, delivery: physical ? details : undefined }
-      : { type: 'issue', setup, admin: businessProfile.admin })) return
+    const saved = card
+      ? submit({ type: 'activate', id: card.id, design, pinSet, delivery: physical ? details : undefined })
+      : self
+        ? submit({ type: 'orderSelf', setup, design, pinSet })
+        : submit({ type: 'issue', setup, admin: businessProfile.admin })
+    if (!saved) return
     confirmed.current = true
     setPin([])
     go('success')
@@ -117,13 +132,13 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
     stepKey: 'success',
     node: <><SuccessScreen accountType="business" illustration="check-mark"
       staticIllustration={<Illustration name="check-mark" size="large" disablePadding className="order-success__check" />}
-      title={!card ? 'Almost done' : physical ? 'Your card’s on its way' : 'Your card’s ready'}
-      body={!card ? (physical
+      title={forTeam ? 'Almost done' : physical ? 'Your card’s on its way' : 'Your card’s ready'}
+      body={forTeam ? (physical
         ? recipient + ' needs to choose a design, set a PIN and confirm delivery before we send the card.'
         : recipient + ' can now activate the card from Home.')
         : physical ? 'We’ll send your card to ' + details.street + ', ' + details.town + ', ' + details.postcode + '.'
-        : 'You can start spending with your ' + card.kind + ' card now.'}
-      actions={!card ? <Button v2 size="lg" priority="primary" block onClick={() => finish('Cards')}>Done</Button> : <>
+        : 'You can start spending with your ' + setup.kind + ' card now.'}
+      actions={forTeam ? <Button v2 size="lg" priority="primary" block onClick={() => finish('Cards')}>Done</Button> : <>
         <Button v2 size="lg" priority="primary" block onClick={() => finish('Cards')}>{wallet ? 'Continue' : 'View card'}</Button>
         {wallet ? <Button v2 size="lg" priority="secondary-neutral" block onClick={() => setSheet('wallet')}>Add to Apple Wallet</Button>
           : <Button v2 size="md" priority="secondary" onClick={() => finish('Home')}>Back home</Button>}
@@ -138,26 +153,32 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
           <FlowHeader onClose={back} onBack={index > 0 || page === 'intro' ? back : undefined} />
           <main className="card-order__scroll">
             <div className={`order-fields order-fields--${page}`}>
-              {page === 'choose' && self && <ChooseHolder self={self} choose={holder => {
-                edit({ holder })
+              {page === 'choose' && <ChooseHolder choose={holder => {
+                if (holder !== draft.holder) {
+                  const fresh = setupFor(holder)
+                  setDraft(fresh)
+                  setDelivery({ ...fresh.address, name: holderName(holder) })
+                  setDesign(0)
+                  setPin(['', '', '', ''])
+                }
                 go('setup')
               }} />}
               {page === 'setup' && <CardSetup setup={setup} edit={edit} />}
               {page === 'controls' && <CardControls setup={setup} edit={edit} />}
               {page === 'delivery' && <DeliveryOptions setup={setup} edit={edit} changeAddress={() => setSheet('address')} />}
               {page === 'intro' && <PhysicalIntro />}
-              {page === 'design' && card && <Design card={card} selected={design} choose={setDesign} />}
+              {page === 'design' && <Design card={setup} selected={design} choose={setDesign} />}
               {page === 'pin' && <CardPin digits={pin} change={setPin} />}
               {review && <>
                 <h1 className="np-text-title-screen">Review the card</h1>
-                {(!card || setup.kind !== 'subscription') && <List>
-                  {!card ? <ListItem inverted subtitle="Cardholder" title={recipient}
+                {(forTeam || setup.kind !== 'subscription') && <List>
+                  {forTeam ? <ListItem inverted subtitle="Cardholder" title={recipient}
                     media={<ListItem.AvatarView size={40} profileName={recipient} />}
                     control={<ListItem.Button priority="secondary-neutral" onClick={() => go('choose', 'pop')}>Edit</ListItem.Button>} /> :
                     <ListItem inverted subtitle="Card type" title={typeName[setup.kind] + ' ' + designs[setup.kind][design].name}
                       media={<CardThumbnail className="order-review__thumbnail" image={designs[setup.kind][design].image} />}
                       control={<ListItem.Button priority="secondary-neutral" onClick={() => go('design', 'pop')}>Edit</ListItem.Button>} />}
-                  {physical && card && <>
+                  {physical && !forTeam && <>
                     <ListItem inverted subtitle="Name on card" title={details.name}
                       media={<ListItem.AvatarView size={40}><CardDetail size={24} /></ListItem.AvatarView>}
                       control={<ListItem.Button priority="secondary-neutral" onClick={() => setSheet('name')}>Edit</ListItem.Button>} />
@@ -177,8 +198,8 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
                       media={<ListItem.AvatarView size={32}><House size={24} /></ListItem.AvatarView>} />
                     <ListItem inverted subtitle="Delivery method" title={setup.delivery === 'Express' ? 'Express · 4.99 GBP' : 'Standard post · Free'}
                       media={<ListItem.AvatarView size={32}><House size={24} /></ListItem.AvatarView>} />
-                    <ListItem inverted subtitle={card ? 'Card price' : 'Available designs'}
-                      title={card ? designs.physical[design].fee : setup.allowed.map(i => designs.physical[i].name + ' · ' + designs.physical[i].fee).join(', ')}
+                    <ListItem inverted subtitle={forTeam ? 'Available designs' : 'Card price'}
+                      title={!forTeam ? designs.physical[design].fee : setup.allowed.map(i => designs.physical[i].name + ' · ' + designs.physical[i].fee).join(', ')}
                       media={<ListItem.AvatarView size={32}><CardWise size={24} /></ListItem.AvatarView>} />
                   </List>
                 </CardContainer>}
@@ -200,16 +221,16 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
         nameTitle="Name on card" draft={details} onClose={() => setSheet(null)}
         save={values => {
           const merged = { ...details, ...values }
-          if (card) setDelivery(merged)
-          else edit({ address: { street: merged.street, town: merged.town, postcode: merged.postcode } })
+          if (card || self) setDelivery(merged)
+          if (!card) edit({ address: { street: merged.street, town: merged.town, postcode: merged.postcode } })
           setSheet(null)
         }} />
       <BottomSheet open={sheet === 'wallet'} onClose={() => setSheet(null)} title="Add to Apple Wallet">
         <div className="order-sheet-body order-fields">
-          {sheet === 'wallet' && card && <>
+          {sheet === 'wallet' && walletCardId && <>
             <p className="np-text-body-large">This preview won’t change your Apple Wallet.</p>
             <Button v2 size="lg" priority="primary" block onClick={() => {
-              if (submit({ type: 'wallet', id: card.id })) { setSheet(null); finish('Cards') }
+              if (submit({ type: 'wallet', id: walletCardId })) { setSheet(null); finish('Cards') }
             }}>Add card</Button>
             {error && <p role="alert">{error}</p>}
           </>}
@@ -219,7 +240,7 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
   )
 }
 
-function Design({ card, selected, choose }: { card: Assignment; selected: number; choose: (i: number) => void }) {
+function Design({ card, selected, choose }: { card: Setup; selected: number; choose: (i: number) => void }) {
   const physical = card.kind === 'physical'
   const indices = physical ? card.allowed : designs.digital.map((_, i) => i)
   const options = indices.map(i => ({

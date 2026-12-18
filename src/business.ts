@@ -28,6 +28,7 @@ export function purposeFor(setup: Setup): Purpose {
 }
 
 export const person = (id: string | null) => team.find(member => member.id === id)
+export const holderName = (holder: Viewer) => holder === 'admin' ? businessProfile.admin : person(holder)!.name
 export const typeName = { physical: 'Physical', digital: 'Digital', subscription: 'Subscription' }
 export const designs = {
   physical: [
@@ -48,7 +49,7 @@ export const controlNames = {
 export type Control = keyof typeof controlNames
 export const controls = Object.keys(controlNames) as Control[]
 export type Setup = {
-  holder: Holder
+  holder: Viewer
   kind: Kind
   purpose: Purpose
   source: string
@@ -71,12 +72,12 @@ export type Assignment = Setup & {
   inWallet: boolean
 }
 
-export function setupFor(holder: Holder): Setup {
+export function setupFor(holder: Viewer): Setup {
   const { street, town, postcode } = defaultDetails
   return {
     address: { street, town, postcode }, frequency: 'Monthly', subscriptionLimit: '300',
     holder, kind: 'digital', purpose: 'General spending', source: 'Current account', label: '', vendor: '',
-    limited: false, amount: '', allowed: [0], delivery: 'Standard post',
+    limited: false, amount: '', allowed: holder === 'admin' ? designs.physical.map((_, i) => i) : [0], delivery: 'Standard post',
     switches: { wallet: true, atm: true, overseas: true, online: true, click: false, insecure: true },
   }
 }
@@ -92,8 +93,9 @@ export function enabled(setup: Setup, key: Control) {
   return setup.switches[key]
 }
 
-export function ready(setup: Setup) {
-  return !!person(setup.holder) && !!setup.source.trim() &&
+export function ready(setup: Setup, mode: 'team' | 'self' = 'team') {
+  const recipient = mode === 'self' ? setup.holder === 'admin' : !!person(setup.holder)
+  return recipient && !!setup.source.trim() &&
     (setup.kind !== 'subscription' || (!!setup.vendor.trim() && validLimit(setup.subscriptionLimit))) &&
     (setup.kind !== 'physical' || (setup.allowed.length > 0 && setup.allowed.every(i => !!designs.physical[i]))) &&
     (setup.kind === 'subscription' || !setup.limited || validLimit(setup.amount))
@@ -107,20 +109,27 @@ export const visibleTo = (cards: Assignment[], viewer: Viewer) =>
 
 export type Change =
   | { type: 'issue'; setup: Setup; admin: string }
+  | { type: 'orderSelf'; setup: Setup; design: number; pinSet: boolean }
   | { type: 'activate'; id: string; design: number; pinSet: boolean; delivery?: Details }
   | { type: 'received'; id: string }
   | { type: 'wallet'; id: string }
 
 export function changeCards(cards: Assignment[], viewer: Viewer, action: Change): Assignment[] {
-  if (action.type === 'issue') {
-    if (viewer !== 'admin' || !ready(action.setup)) return cards
+  if (action.type === 'issue' || action.type === 'orderSelf') {
     const setup = action.setup
+    const self = action.type === 'orderSelf'
+    if (viewer !== 'admin' || !ready(setup, self ? 'self' : 'team')) return cards
+    const physical = setup.kind === 'physical'
+    const design = self ? action.design : physical ? setup.allowed[0] : 0
+    if (!designs[setup.kind][design] || (physical && !setup.allowed.includes(design))) return cards
+    if (self && physical && !action.pinSet) return cards
     const order: Assignment = {
       ...setup, purpose: purposeFor(setup), label: setup.label.trim(),
       vendor: setup.kind === 'subscription' ? setup.vendor.trim() : '',
       amount: setup.limited ? setup.amount : '',
-      id: String(4000 + cards.length), admin: action.admin, status: 'pending',
-      design: setup.kind === 'physical' ? setup.allowed[0] : 0, inWallet: false,
+      id: String(4000 + cards.length), admin: self ? businessProfile.admin : action.admin,
+      status: self ? (physical ? 'ordered' : 'active') : 'pending',
+      design, inWallet: false,
     }
     return [order, ...cards]
   }
@@ -151,7 +160,7 @@ export function asAccountCard(card: Assignment) {
     accountNameKey: card.source === 'Current account' ? 'home.currentAccount' : card.source,
     accountSubPageType: card.source === 'Current account' ? 'account' : 'group-account',
     needsActivation: card.status === 'ordered',
-    holders: [person(card.holder)!.name],
+    holders: [holderName(card.holder)],
   }
 }
 
@@ -163,7 +172,8 @@ export function readOrders(dataset: string): Assignment[] {
     const orders = JSON.parse(sessionStorage.getItem(storageKey(dataset)) || '[]')
     if (!Array.isArray(orders)) return []
     return orders
-      .filter(card => person(card?.holder) && designs[card.kind as Kind]?.[card.design] && card.switches)
+      .filter(card => (person(card?.holder) || (card?.holder === 'admin' && card.status !== 'pending')) &&
+        designs[card.kind as Kind]?.[card.design] && card.switches)
       // Keep existing orders in this tab when upgrading from Mobile's default profile.
       .map(card => card.admin === 'Connor Barry' ? { ...card, admin: businessProfile.admin } : card)
   } catch {
@@ -172,6 +182,6 @@ export function readOrders(dataset: string): Assignment[] {
 }
 
 export function nextHolder(dataset: string) {
-  const orders = readOrders(dataset)
+  const orders = readOrders(dataset).filter(card => card.holder !== 'admin')
   return orders.find(card => card.status === 'pending')?.holder ?? orders[0]?.holder ?? team[0].id
 }

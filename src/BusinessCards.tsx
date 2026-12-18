@@ -52,11 +52,11 @@ export function PendingCards() {
 }
 
 export function TeamOrders() {
-  const { viewer, visible } = useBusiness()
-  if (viewer !== 'admin' || !visible.length) return null
+  const { teamOrders } = useBusiness()
+  if (!teamOrders.length) return null
   return (
     <List>
-      {visible.map(card => {
+      {teamOrders.map(card => {
         const status = card.status === 'pending' ? 'Waiting for setup' : card.status === 'active' ? 'Active' : 'On its way'
         return <ListItem key={card.id} title={person(card.holder)?.name}
           subtitle={[card.label || card.vendor || typeName[card.kind] + ' card', status].join(' · ')}

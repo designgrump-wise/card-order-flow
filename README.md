@@ -19,7 +19,7 @@ Open [Business Admin](http://127.0.0.1:3010/home?account=business), [First perso
 ## Try a business handoff
 
 1. In the Base Surfaces menu, open **User type** and choose any **Business** preset. Existing users start as **Admin**, the manager in the [Figma flow](https://www.figma.com/design/SRvhBJdyaqm2tPk2hGsqt5/26-Q4---Single-Purpose-cards?node-id=5082-40183).
-2. On Home, choose **Order a card**. Pick someone under **Your team**, set up the card and submit the order. **You** opens the existing Base Surfaces self-order flow.
+2. On Home, choose **Order a card**. Select **You** or a teammate to open **Set up the card**. Pick a purpose, spending account and format. Your own card goes to **Your cards**. For a teammate, submit the order and follow the steps below.
 3. In the same tab, open **User type → Business role → Cardholder**. The most recent teammate with an outstanding order is selected. Choose a different teammate to check their own cards.
 4. Open the prompt on Home or Cards. For a digital card, choose a design and activate. For a subscription, review the vendor and limit, then activate. For a physical card, choose an allowed design, enter a made-up PIN and confirm delivery. To simulate receipt, go to Cards and choose **Activate your card**.
 5. Switch back to **Admin** and open **Cards → Team cards** to check the status.

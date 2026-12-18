@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import type { AccountCard } from '@shared/logic/dataset-selectors'
 import { useDataset } from '../context/Dataset'
 import { usePrototypeNames } from '../context/PrototypeNames'
 import {
@@ -18,10 +19,10 @@ function useBusinessData(dataset: string) {
   const [selected, select] = useState<string>()
   const [error, setError] = useState('')
   const visible = useMemo(() => visibleTo(orders, viewer), [orders, viewer])
+  const teamOrders = useMemo(() => viewer === 'admin' ? visible.filter(card => card.holder !== 'admin') : [], [viewer, visible])
   const pending = useMemo(() => pendingFor(visible, viewer), [visible, viewer])
   const cards = useMemo(() => {
-    if (viewer === 'admin') return undefined
-    const ready = visible.filter(card => card.status !== 'pending')
+    const ready = visible.filter(card => card.holder === viewer && card.status !== 'pending')
     // View card should land on the card just completed, even for an older order.
     const focus = ready.findIndex(card => card.id === selected)
     if (focus > 0) ready.unshift(...ready.splice(focus, 1))
@@ -44,11 +45,12 @@ function useBusinessData(dataset: string) {
       return false
     }
     setError('')
+    if (action.type === 'orderSelf') select(updated[0].id)
     setOrders(updated)
     return true
   }
 
-  return { viewer, visible, cards, pending, selected, select, submit, error }
+  return { viewer, visible, teamOrders, cards, pending, selected, select, submit, error }
 }
 
 const Business = createContext<ReturnType<typeof useBusinessData> | null>(null)
@@ -66,8 +68,15 @@ export function BusinessSession({ children }: { children: ReactNode }) {
   return <DatasetOrders key={dataset} dataset={dataset}>{children}</DatasetOrders>
 }
 
-export function useBusinessCards() {
-  return useContext(Business)?.cards
+export function useBusinessCards(preset: AccountCard[]) {
+  const business = useContext(Business)
+  const cards = business?.cards
+  const admin = business?.viewer === 'admin'
+  // Only the admin has existing cards in the Mobile preset.
+  return useMemo(() => {
+    if (!cards || (admin && !cards.length)) return preset
+    return admin && preset ? [...cards, ...preset] : cards
+  }, [admin, cards, preset])
 }
 
 export function useBusiness() {

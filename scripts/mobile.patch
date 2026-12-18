@@ -1,5 +1,5 @@
 diff --git a/src/App.tsx b/src/App.tsx
-index 203072b..071ac42 100644
+index 203072b..4c9b9bb 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
 @@ -1,3 +1,9 @@
@@ -39,7 +39,7 @@ index 203072b..071ac42 100644
    const activeInitials = initialsOf(activeName);
    // A business draws its logo only when the dataset's business has uploaded one (`hasBusinessLogo`); otherwise
    // initials, as iOS does on a new and an established business alike (home/UK-business-active and -new
-@@ -1654,7 +1667,12 @@ function AppInner() {
+@@ -1654,7 +1667,13 @@ function AppInner() {
            )}
          </>
        )}
@@ -47,13 +47,14 @@ index 203072b..071ac42 100644
 +      {activeFlow.type === 'card-order' && accountType === 'personal' && !activeFlow.step?.endsWith('-info') &&
 +        <OrderFlow initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
 +      {activeFlow.type === 'card-order' && accountType === 'business' &&
-+        <BusinessFlow initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate}
++        <BusinessFlow initialStep={activeFlow.step} onClose={handleCloseFlow}
++          openTab={tab => { if (tab === 'Cards') setCardsTab('your'); handleNavigate(tab); }}
 +          showTeam={() => { setCardsTab('team'); handleNavigate('Cards'); }} />}
 +      {activeFlow.type === 'card-order' && accountType === 'personal' && activeFlow.step?.endsWith('-info') && <CardOrderFlow accountType={accountType} initialStep={activeFlow.step} onClose={handleCloseFlow} openTab={handleNavigate} />}
        {activeFlow.type === 'scan' && (
          <ScanFlow onClose={handleCloseFlow} />
        )}
-@@ -1679,7 +1697,7 @@ function AppInner() {
+@@ -1679,7 +1698,7 @@ function AppInner() {
    const topBar = (
      <TopBarMorph direction={transitionDirection} scrollKey={scrollPath} covered={doMoreFamily && flowVisible}>
        <FlagScreen {...flagLocation} view="top-bar" original={(
@@ -62,7 +63,7 @@ index 203072b..071ac42 100644
        )} />
      </TopBarMorph>
    );
-@@ -1832,6 +1850,7 @@ function AppInner() {
+@@ -1832,6 +1851,7 @@ function AppInner() {
      <SnackbarProvider timeout={2750}>
        <RouteNavigationContext.Provider value={routeNavigation}>
          <FlagScreen {...flagLocation} view="app" original={prototype} />
@@ -70,7 +71,7 @@ index 203072b..071ac42 100644
        </RouteNavigationContext.Provider>
      </SnackbarProvider>
    );
-@@ -1849,7 +1868,7 @@ function App() {
+@@ -1849,7 +1869,7 @@ function App() {
                    <PageActionsProvider>
                      <DiscreetModeProvider>
                        <ShareSheetProvider>
@@ -250,7 +251,7 @@ index 174f1c7..262c62a 100644
 
    return {
 diff --git a/src/hooks/useAccountRegistry.ts b/src/hooks/useAccountRegistry.ts
-index f0a43ac..6424c87 100644
+index f0a43ac..df70580 100644
 --- a/src/hooks/useAccountRegistry.ts
 +++ b/src/hooks/useAccountRegistry.ts
 @@ -1,3 +1,5 @@
@@ -259,17 +260,15 @@ index f0a43ac..6424c87 100644
  import { useMemo } from 'react';
  import {
    getAccountBySubPageType,
-@@ -59,7 +61,12 @@ export type { AccountCard };
+@@ -59,7 +61,10 @@ export type { AccountCard };
  export function useAllCards(accountType: AccountType): AccountCard[] {
    const { dataset } = useDataset();
    const accounts = useVisibleAccounts(accountType);
 -  return useMemo(() => selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType]);
 +  const personal = useSessionCards();
-+  const business = useBusinessCards();
-+  const session = accountType === 'personal' ? personal : business;
-+  return useMemo(() => session
-+    ? session
-+    : selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType, session]);
++  const preset = useMemo(() => selectAllCards(dataset, accountType, accounts), [accounts, dataset, accountType]);
++  const business = useBusinessCards(preset);
++  return accountType === 'personal' ? personal ?? preset : business;
  }
 
  /** The cards this team member holds (`selectMemberCards` over the dataset's cards): the customer's own, or the ones that name the member as holder. */
@@ -290,7 +289,7 @@ index 66f0076..e3ef560 100644
    createRoot(document.getElementById('root')!).render(
      <StrictMode>
 diff --git a/src/pages/Cards.tsx b/src/pages/Cards.tsx
-index b18f727..4aeb7a4 100644
+index b18f727..4d8eabb 100644
 --- a/src/pages/Cards.tsx
 +++ b/src/pages/Cards.tsx
 @@ -1,3 +1,6 @@
@@ -352,9 +351,9 @@ index b18f727..4aeb7a4 100644
  function TeamCardsView({ participants }: { participants: { name: string; cardCount: number }[] }) {
    const { t } = useLanguage();
 -  const total = participants.reduce((n, p) => n + p.cardCount, 0);
-+  const { visible } = useBusiness();
++  const { teamOrders } = useBusiness();
 +  const routes = useRouteNavigation();
-+  const total = visible.length + participants.reduce((n, p) => n + p.cardCount, 0);
++  const total = teamOrders.length + participants.reduce((n, p) => n + p.cardCount, 0);
    if (total === 0) {
      return (
        /* iOS `EmptyViewModel` with `Illustrations.puzzlePieces` (`TeamCardsViewController.swift:332-343`), drawn
@@ -411,7 +410,7 @@ index b18f727..4aeb7a4 100644
    const orderPill = useMemo(() => (
      showOrderPill
        ? (
-@@ -402,7 +424,14 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -402,7 +424,16 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
 
    const isQr = selectedIndex === 0;
    const currentCard = !isQr ? cards[selectedIndex - 1] : null;
@@ -423,11 +422,13 @@ index b18f727..4aeb7a4 100644
 +    }
 +  }, [sessionCard, dispatch, state.cards, state.index, state.sheet, selectedIndex]);
 +  const showTeam = hasTeamTab && cardsTab === 'team';
-+  const assigned = holder ? business.visible.find(c => c.id === currentCard?.lastFour) : undefined;
++  const assigned = isBusiness
++    ? business.visible.find(c => c.holder === business.viewer && c.id === currentCard?.lastFour)
++    : undefined;
 
    /**
     * No cards means no carousel and no QR card either, so an empty stack is a different
-@@ -435,10 +464,24 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -435,10 +466,24 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
    const emptyFooter = (plain = false) => (
      <FooterBar className={`cards-page__footer${plain ? ' cards-page__footer--plain' : ''}`}>
        <Button v2 size="lg" priority="primary" block onClick={openOrder}>{t('cards.empty.cta')}</Button>
@@ -453,7 +454,7 @@ index b18f727..4aeb7a4 100644
    if (cards.length === 0 && isBusiness) {
      // CA-02: heading and tabs stay, two CTAs (`cards-tab/UK-business-active/00`).
      return (
-@@ -487,7 +530,8 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -487,7 +532,8 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
          <TeamCardsView participants={teamParticipants} />
        ) : (
          <>
@@ -463,7 +464,7 @@ index b18f727..4aeb7a4 100644
 
            {isQr ? (
              <QrPageContent onScan={onScan} />
-@@ -496,7 +540,7 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -496,7 +542,7 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
                <div className="cards-page__card-label">
                  {/* 9.125 (17nov-ios272-v9125 A2-028-cards-second-card.png): the card type is regular, the dots and last four are semibold (swapped from 9.104). */}
                  <span className="np-text-body-large" style={{ color: 'var(--color-content-primary)' }}>
@@ -472,7 +473,7 @@ index b18f727..4aeb7a4 100644
                  </span>
                  <span className="np-text-body-large cards-page__card-digits" style={{ fontWeight: 600, color: 'var(--color-content-primary)' }}>
                    {'\u2022\u2022\u2022\u2022 '}{currentCard.lastFour}
-@@ -505,14 +549,23 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
+@@ -505,14 +551,23 @@ export function Cards({ accountType = DEFAULT_PROFILE, cardsTab = 'your', onCard
                {/* 17nov-ios272 cards-tab-light (business): "Spending from Current account" under the card line */}
                {isBusiness && (
                  <p className="np-text-body-large cards-page__spending-from">

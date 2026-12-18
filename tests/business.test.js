@@ -10,6 +10,45 @@ const issue = (cards, holder, changes = {}) => changeCards(cards, 'admin', {
   type: 'issue', admin: businessProfile.admin, setup: { ...setupFor(holder), ...changes },
 })
 const activate = (id, design = 0, pinSet = false) => ({ type: 'activate', id, design, pinSet })
+const ownOrder = (changes = {}, design = 0, pinSet = false) =>
+  ({ type: 'orderSelf', setup: { ...setupFor('admin'), ...changes }, design, pinSet })
+
+test('own digital and subscription cards are ready without a teammate handoff', () => {
+  const team = issue([], 'hal')
+  for (const action of [ownOrder({ purpose: 'Travel', source: 'Engineering' }, 2),
+    ownOrder({ kind: 'subscription', vendor: '1Password' })]) {
+    assert.equal(ready(action.setup, 'self'), true)
+    const cards = changeCards(team, 'admin', action)
+    const [card] = cards
+    assert.equal(card.status, 'active')
+    assert.equal(card.holder, 'admin')
+    assert.equal(card.design, action.design)
+    assert.equal(card.source, action.setup.source)
+    assert.deepEqual(asAccountCard(card).holders, ['Todd Hunter'])
+    assert.deepEqual(pendingFor(cards, 'admin'), [])
+    assert.deepEqual(visibleTo(cards, 'hal'), team)
+    const wallet = changeCards(cards, 'admin', { type: 'wallet', id: card.id })
+    assert.equal(wallet[0].inWallet, card.kind === 'digital')
+  }
+  assert.equal(changeCards(team, 'hal', ownOrder()), team)
+  assert.equal(changeCards(team, 'admin', ownOrder({ holder: 'hal' })), team)
+  assert.equal(changeCards(team, 'admin', ownOrder({ kind: 'subscription' })), team)
+})
+
+test('own physical cards require a design and PIN, then activation on receipt', () => {
+  const empty = []
+  const setup = { kind: 'physical', delivery: 'Express' }
+  assert.equal(changeCards(empty, 'admin', ownOrder(setup, 1)), empty)
+  assert.equal(changeCards(empty, 'admin', ownOrder(setup, 99, true)), empty)
+  const cards = changeCards(empty, 'admin', ownOrder(setup, 1, true))
+  assert.equal(cards[0].status, 'ordered')
+  assert.equal(cards[0].delivery, 'Express')
+  assert.equal(cards[0].design, 1)
+  assert.doesNotMatch(JSON.stringify(cards), /"pin/i)
+  const received = { type: 'received', id: cards[0].id }
+  assert.equal(changeCards(cards, 'duane', received), cards)
+  assert.equal(changeCards(cards, 'admin', received)[0].status, 'active')
+})
 
 test('the business profile and spending choices survive the handoff to the cardholder', () => {
   assert.deepEqual(businessProfile, { admin: 'Todd Hunter', company: 'Shell Corp' })
@@ -125,8 +164,12 @@ test('switching business presets scopes the handoff and selects the latest recip
   assert.deepEqual(readOrders('common'), [])
   assert.equal(nextHolder('power'), 'kristine')
   const active = changeCards(orders, 'kristine', activate(orders[0].id))
-  values.set(storageKey('power'), JSON.stringify(active))
+  const mixed = changeCards(active, 'admin', ownOrder())
+  values.set(storageKey('power'), JSON.stringify(mixed))
+  assert.deepEqual(readOrders('power'), mixed)
   assert.equal(nextHolder('power'), 'hal')
+  values.set(storageKey('common'), JSON.stringify([mixed[0]]))
+  assert.equal(nextHolder('common'), 'duane')
   const legacy = { ...orders[0], admin: 'Connor Barry' }
   delete legacy.purpose
   values.set(storageKey('common'), JSON.stringify([legacy]))

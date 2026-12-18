@@ -12,14 +12,7 @@
   margin: 0 0 var(--size-8);
 }
 
-.order-fields--choose {
-  gap: var(--size-32);
-}
-
-.order-fields--choose > h1 {
-  margin-bottom: 0;
-}
-
+.order-fields--choose > h1,
 .order-fields--setup > h1,
 .order-fields--controls > h1 {
   margin-bottom: var(--size-16);
