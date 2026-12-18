@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, Field, Input, MoneyInput } from '@transferwise/components'
+import { Button, CardContainer, Field, Input, MoneyInput } from '@transferwise/components'
+import { BottomSheet } from '../components/BottomSheet'
+import { FooterBar } from '../components/FooterBar'
 import type { Details } from './model.js'
 import './Order.css'
 
@@ -26,27 +28,51 @@ const address = [
 ] as const
 const name = [['name', 'Full name', 'name', 32]] as const
 
-export function EditDetails({ field, draft, save }: {
+type DetailsProps = {
   field: 'name' | 'address'
   draft: Details
   save: (values: Partial<Details>) => void
+}
+
+// Figma 5099:55463 uses the full-width page sheet for editing card details.
+export function EditDetailsSheet({ field, nameTitle, onClose, draft, save }: {
+  field: DetailsProps['field'] | null
+  nameTitle: string
+  onClose: () => void
+  draft: Details
+  save: DetailsProps['save']
 }) {
+  return (
+    <BottomSheet variant="page" className="order-details-sheet" open={!!field} onClose={onClose}
+      title={field === 'name' ? nameTitle : 'Delivery address'}>
+      {field && <EditDetails key={field} field={field} draft={draft} save={save} />}
+    </BottomSheet>
+  )
+}
+
+function EditDetails({ field, draft, save }: DetailsProps) {
   const [values, set] = useState(draft)
   const fields = field === 'name' ? name : address
   const trimmed = Object.fromEntries(fields.map(([key]) => [key, values[key].trim()]))
   const complete = Object.values(trimmed).every(Boolean)
   return (
-    <form className="order-fields" onSubmit={event => {
+    <form className="order-details-form" onSubmit={event => {
       event.preventDefault()
       if (complete) save(trimmed)
     }}>
-      {fields.map(([key, label, autoComplete, maxLength]) => (
-        <Field key={key} label={label}>
-          <Input type="text" value={values[key]} autoComplete={autoComplete} maxLength={maxLength}
-            onChange={event => set({ ...values, [key]: event.target.value })} />
-        </Field>
-      ))}
-      <Button v2 type="submit" size="lg" block disabled={!complete}>Save</Button>
+      <div className="order-details-form__body">
+        <CardContainer spotlight="active" className="order-card order-card--form">
+          {fields.map(([key, label, autoComplete, maxLength]) => (
+            <Field key={key} label={label}>
+              <Input type="text" value={values[key]} autoComplete={autoComplete} maxLength={maxLength}
+                onChange={event => set({ ...values, [key]: event.target.value })} />
+            </Field>
+          ))}
+        </CardContainer>
+      </div>
+      <FooterBar>
+        <Button v2 type="submit" size="lg" block disabled={!complete}>Save</Button>
+      </FooterBar>
     </form>
   )
 }

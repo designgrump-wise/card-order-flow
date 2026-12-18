@@ -25,7 +25,7 @@ export function BusinessHome() {
     </Section>
   }
   return <Section>
-    <CardContainer>
+    <CardContainer className="order-card order-card--list">
       <KeyValueRow label="Your cards" value="When an admin orders a card for you, you’ll see it here." />
     </CardContainer>
   </Section>

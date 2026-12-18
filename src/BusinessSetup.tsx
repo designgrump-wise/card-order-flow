@@ -21,14 +21,14 @@ export function ChooseHolder({ choose, self }: { choose: (holder: Holder) => voi
   return (
     <>
       <h1 className="np-text-title-screen">Choose a cardholder</h1>
-      <CardContainer>
+      <CardContainer className="order-card">
         <h2 className="np-text-body-default">You</h2>
         <List>
           <OptionRow title={consumerName} media={<ListItem.AvatarView size={48} profileName={consumerName} />}
             control={<ListItem.Navigation onClick={self} />} />
         </List>
       </CardContainer>
-      <CardContainer>
+      <CardContainer className="order-card">
         <h2 className="np-text-body-default">Your team</h2>
         <p className="np-text-body-default">These team members have permission to pay by card.</p>
         <List>
@@ -49,18 +49,18 @@ export function CardSetup({ setup, edit }: Editor) {
   return (
     <>
       <h1 className="np-text-title-screen">Set up the card</h1>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card order-card--form">
         <SheetSelect<string> variant="sheet" name="purpose" label="What will the card be used for?"
           options={[{ value: 'general', title: 'General spending' }, { value: 'subscription', title: 'Subscription' }]}
           value={subscription ? 'subscription' : 'general'}
           onChange={value => edit({ kind: value === 'subscription' ? 'subscription' : 'digital' })} />
       </CardContainer>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card order-card--form">
         <SheetSelect<string> variant="sheet" name="source" label="Spending from"
           options={sources.map(title => ({ title, value: title }))} value={setup.source}
           onChange={source => edit({ source })} />
       </CardContainer>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Format</h2>
         <List>
           {(['digital', 'physical'] as const).map(kind => {
@@ -74,7 +74,7 @@ export function CardSetup({ setup, edit }: Editor) {
           })}
         </List>
       </CardContainer>
-      {setup.kind === 'physical' && <CardContainer spotlight="active">
+      {setup.kind === 'physical' && <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Which designs can they choose from?</h2>
         <List>
           {designs.physical.map((design, index) => {
@@ -102,12 +102,12 @@ export function CardControls({ setup, edit }: Editor) {
   return (
     <>
       <h1 className="np-text-title-screen">Set card controls</h1>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card order-card--form">
         <Field label="Card label (optional)">
           <Input type="text" maxLength={28} value={setup.label} onChange={e => edit({ label: e.target.value })} />
         </Field>
       </CardContainer>
-      {setup.kind === 'subscription' ? <CardContainer spotlight="active">
+      {setup.kind === 'subscription' ? <CardContainer spotlight="active" className="order-card">
         <h2 className="np-text-body-default">Spend limits</h2>
         <SheetSelect<string> variant="sheet" name="vendor" label="Choose vendor"
           value={setup.vendor} onChange={vendor => edit({ vendor })} placeholder="Select vendor"
@@ -118,7 +118,7 @@ export function CardControls({ setup, edit }: Editor) {
         <LimitAmount amount={setup.subscriptionLimit} label="Limit in EUR" code="EUR"
           change={subscriptionLimit => edit({ subscriptionLimit })} />
         {!validLimit(setup.subscriptionLimit) && <p className="np-text-body-default" role="alert">Enter a positive amount.</p>}
-      </CardContainer> : <CardContainer spotlight="active">
+      </CardContainer> : <CardContainer spotlight="active" className={setup.limited ? 'order-card' : 'order-card order-card--list'}>
         <List>
           <OptionRow title="Set a spending limit" control={<GlassSwitch aria-label="Set a spending limit"
             checked={setup.limited} onClick={() => edit({ limited: !setup.limited })} />} />
@@ -127,11 +127,11 @@ export function CardControls({ setup, edit }: Editor) {
         {setup.limited && setup.amount && !validLimit(setup.amount) &&
           <p className="np-text-body-default" role="alert">Enter a positive amount with up to 2 decimal places.</p>}
       </CardContainer>}
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card order-card--list">
         <h2 className="np-text-body-default">Card controls</h2>
         <List>{controls.slice(0, 3).map(toggle)}</List>
       </CardContainer>
-      <CardContainer spotlight="active">
+      <CardContainer spotlight="active" className="order-card order-card--list">
         <h2 className="np-text-body-default">Advanced controls</h2>
         <List>{controls.slice(3).map(toggle)}</List>
       </CardContainer>
@@ -143,7 +143,7 @@ export function DeliveryOptions({ setup, edit, changeAddress }: Editor & { chang
   return (
     <>
       <h1 className="np-text-title-screen">Where shall we send the card?</h1>
-      <CardContainer spotlight="active" className="order-card">
+      <CardContainer spotlight="active" className="order-card order-card--delivery">
         <KeyValueRow label="Delivery address" value={Object.values(setup.address).join(', ')}
           action={{ label: 'Edit', onClick: changeAddress }} />
         <SheetSelect<Setup['delivery']> variant="sheet" name="delivery" label="Delivery method"

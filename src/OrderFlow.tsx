@@ -15,7 +15,7 @@ import { SuccessScreen } from '../components/success/SuccessScreen'
 import { useFlowStepBack } from '../navigation/flowBack'
 import { CardPromotionPill, DesignDots, DesignSwatches, TiltedCards } from '../pages/cards/order/CardOrderPages'
 import type { ArtStyle } from '../pages/cards/order/CardArt'
-import { EditDetails, MonthlyLimit } from './Fields'
+import { EditDetailsSheet, MonthlyLimit } from './Fields'
 import { useOrder } from './Session'
 import {
   accounts, cardImage, colours, orderEntry, physical, reducer, shipping, total, validLimit,
@@ -84,7 +84,7 @@ function Delivery({ draft, dispatch }: Props) {
   return (
     <div className="order-fields">
       <h1 className="np-text-title-screen">Where shall we send your card?</h1>
-      <CardContainer spotlight="active" className="order-card">
+      <CardContainer spotlight="active" className="order-card order-card--delivery">
         <KeyValueRow label="Name on your card" value={draft.name} action={edit('name')} />
         <KeyValueRow label="Delivery address" value={[draft.street, draft.town, draft.postcode].join(', ')} action={edit('address')} />
         <SheetSelect<string> variant="sheet" name="delivery" label="Delivery method"
@@ -102,7 +102,7 @@ function Review({ draft }: { draft: Draft }) {
   const design = physical[draft.design]
   const method = shipping[draft.shipping]
   return (
-    <div className="order-fields">
+    <div className="order-fields order-fields--review">
       <h1 className="np-text-title-screen">Review</h1>
       <CardContainer className="order-card">
         <List>
@@ -126,10 +126,12 @@ function OrderSheet({ state, dispatch }: { state: State; dispatch: Dispatch<Acti
   const { sheet, draft } = state
   const save = (values: Partial<Draft>) => dispatch({ type: 'edit', values, done: true })
   return (
-    <BottomSheet open={!!sheet} onClose={() => dispatch({ type: 'dismiss' })}
-      title={sheet === 'source' ? 'Spending from' : sheet === 'name' ? 'Name on your card' : 'Delivery address'}>
-      <div className="order-sheet-body">
-        {sheet === 'source' && !draft.replacing && (
+    <>
+      <EditDetailsSheet field={sheet === 'name' || sheet === 'address' ? sheet : null}
+        nameTitle="Name on your card" draft={draft} save={save} onClose={() => dispatch({ type: 'dismiss' })} />
+      <BottomSheet open={sheet === 'source' && !draft.replacing} onClose={() => dispatch({ type: 'dismiss' })}
+        title="Spending from">
+        <div className="order-sheet-body">
           <List>
             {accounts.map((account, source) => (
               <OptionRow key={account} title={account}
@@ -138,11 +140,9 @@ function OrderSheet({ state, dispatch }: { state: State; dispatch: Dispatch<Acti
                   onChange={() => save({ source })} />} />
             ))}
           </List>
-        )}
-        {(sheet === 'name' || sheet === 'address') &&
-          <EditDetails key={sheet} field={sheet} draft={draft} save={save} />}
-      </div>
-    </BottomSheet>
+        </div>
+      </BottomSheet>
+    </>
   )
 }
 

@@ -15,7 +15,7 @@ import { CardPromotionPill, DesignDots, TiltedCards } from '../pages/cards/order
 import { useBusiness } from './BusinessSession'
 import { SetupSummary } from './BusinessCards'
 import { CardControls, CardSetup, ChooseHolder, DeliveryOptions } from './BusinessSetup'
-import { EditDetails } from './Fields'
+import { EditDetailsSheet } from './Fields'
 import type { Details } from './model.js'
 import { designs, enabled, person, ready, setupFor, type Assignment, type Setup } from './business'
 import './Order.css'
@@ -137,7 +137,7 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
         <div className="card-order footer-page">
           <FlowHeader onClose={back} onBack={index > 0 ? back : undefined} />
           <main className="card-order__scroll">
-            <div className="order-fields">
+            <div className={`order-fields order-fields--${page}`}>
               {page === 'choose' && self && <ChooseHolder self={self} choose={holder => {
                 edit({ holder })
                 go('setup')
@@ -157,15 +157,17 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
               </>}
               {review && <>
                 <h1 className="np-text-title-screen">Review the card</h1>
-                {!card && <KeyValueRow label="Cardholder" value={recipient}
-                  action={{ label: 'Edit', onClick: () => go('choose', 'pop') }} />}
-                {card && setup.kind !== 'subscription' && <KeyValueRow label="Design" value={designs[setup.kind][design].name}
-                  action={{ label: 'Edit', onClick: () => go('design', 'pop') }} />}
-                {physical && card && <>
-                  <KeyValueRow label="Name on card" value={details.name}
-                    action={{ label: 'Edit', onClick: () => setSheet('name') }} />
-                  <KeyValueRow label="PIN" value="••••" action={{ label: 'Edit', onClick: () => go('pin', 'pop') }} />
-                </>}
+                {(!card || setup.kind !== 'subscription') && <div>
+                  {!card ? <KeyValueRow label="Cardholder" value={recipient}
+                    action={{ label: 'Edit', onClick: () => go('choose', 'pop') }} /> :
+                    <KeyValueRow label="Design" value={designs[setup.kind][design].name}
+                      action={{ label: 'Edit', onClick: () => go('design', 'pop') }} />}
+                  {physical && card && <>
+                    <KeyValueRow label="Name on card" value={details.name}
+                      action={{ label: 'Edit', onClick: () => setSheet('name') }} />
+                    <KeyValueRow label="PIN" value="••••" action={{ label: 'Edit', onClick: () => go('pin', 'pop') }} />
+                  </>}
+                </div>}
                 {physical && <CardContainer className="order-card">
                   <KeyValueRow label="Delivery details" value={[details.street, details.town, details.postcode].join(', ')}
                     action={{ label: 'Edit', onClick: () => card ? setSheet('address') : go('delivery', 'pop') }} />
@@ -185,16 +187,16 @@ function Wizard({ card, self, onClose, openTab, showTeam }: Props & { card?: Ass
           </FooterBar>}
         </div>
       </StepStack>
-      <BottomSheet open={!!sheet} onClose={() => setSheet(null)}
-        title={sheet === 'name' ? 'Name on card' : sheet === 'wallet' ? 'Add to Apple Wallet' : 'Delivery address'}>
+      <EditDetailsSheet field={sheet === 'name' || sheet === 'address' ? sheet : null}
+        nameTitle="Name on card" draft={details} onClose={() => setSheet(null)}
+        save={values => {
+          const merged = { ...details, ...values }
+          if (card) setDelivery(merged)
+          else edit({ address: { street: merged.street, town: merged.town, postcode: merged.postcode } })
+          setSheet(null)
+        }} />
+      <BottomSheet open={sheet === 'wallet'} onClose={() => setSheet(null)} title="Add to Apple Wallet">
         <div className="order-sheet-body order-fields">
-          {(sheet === 'name' || sheet === 'address') && <EditDetails key={sheet} field={sheet} draft={details}
-            save={values => {
-              const merged = { ...details, ...values }
-              if (card) setDelivery(merged)
-              else edit({ address: { street: merged.street, town: merged.town, postcode: merged.postcode } })
-              setSheet(null)
-            }} />}
           {sheet === 'wallet' && card && <>
             <p className="np-text-body-large">This preview won’t change your Apple Wallet.</p>
             <Button v2 size="lg" priority="primary" block onClick={() => {
@@ -212,7 +214,7 @@ function PhysicalIntro() {
   return <>
     <h1 className="np-text-title-screen">Set up your card</h1>
     <p className="np-text-body-large">We need a few details before we can send your card.</p>
-    <CardContainer spotlight="active">
+    <CardContainer spotlight="active" className="order-card order-card--list">
       <List>
         <ListItem title="Choose your card design" />
         <ListItem title="Set your PIN" />

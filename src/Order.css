@@ -7,23 +7,125 @@
   overflow-wrap: anywhere;
 }
 
-.order-sheet-body {
-  padding: var(--size-8) var(--size-16) var(--size-16);
-}
-
+/* One gap between sections. Stacked KeyValueRows and ListItems own their row padding. */
 .order-fields > h1 {
   margin: 0 0 var(--size-8);
 }
 
-/* Both cards start with a ListItem. Its 12px top padding completes the 16px inset. */
-.order-fields > .order-card {
-  padding: var(--size-4) var(--size-16) var(--size-16);
+.order-fields--choose {
+  gap: var(--size-32);
 }
 
-/* The address row supplies 12px below it. Let the card own the bottom inset. */
-.order-card > .form-group,
+.order-fields--choose > h1 {
+  margin-bottom: 0;
+}
+
+.order-fields--setup > h1,
+.order-fields--controls > h1 {
+  margin-bottom: var(--size-16);
+}
+
+.order-fields--intro > .order-card {
+  margin-top: var(--size-16);
+}
+
+.order-fields--review {
+  gap: var(--size-24);
+}
+
+/* Mobile cards (5082:51303). The 1px Neptune border sits inside Figma's
+   16px inset, leaving 329px for content on a 393px screen. Keep focus rings visible. */
+.order-fields > .order-card {
+  padding: calc(var(--size-8) - 1px) calc(var(--size-16) - 1px) calc(var(--size-16) - 1px);
+}
+
+.order-card.order-card--list {
+  padding: calc(var(--size-8) - 1px) calc(var(--size-16) - 1px);
+}
+
+.order-card.order-card--form {
+  padding: calc(var(--size-16) - 1px);
+}
+
+/* Delivery starts with a 12px-padded row and ends with a field. */
+.order-card.order-card--delivery {
+  padding-top: calc(var(--size-4) - 1px);
+}
+
+.order-card > h2 {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--size-32) + var(--size-4));
+  margin: 0 0 var(--size-8);
+}
+
+.order-fields > :is(.form-group, p),
+.order-card > :is(.form-group, p) {
+  margin-block: 0;
+}
+
+.order-card > p + ul,
+.order-card > [role="alert"] {
+  margin-top: var(--size-8);
+}
+
+.order-card > .form-group + .form-group {
+  margin-top: var(--size-16);
+}
+
+.order-card > ul + .form-group,
+.order-card--delivery > .form-group,
 .order-card > .order-fields {
-  margin-block: var(--size-4) 0;
+  margin-top: var(--size-4);
+}
+
+/* Floating sheets already supply 8px at the sides and 12px above and below.
+   Match the title's 24px inset. SheetSelect portals its rows directly to body. */
+.order-sheet-body,
+.wise-bottom-sheet__content > .card-order__sheet-body,
+body:has(.card-order) .sheet-select__rows--sheet {
+  padding: 0 var(--size-16);
+}
+
+/* Full-width details editor (5099:55463). Leave the sheet itself scrollable
+   so the fields and Save remain reachable on short screens. */
+.order-details-sheet,
+.order-details-sheet > .wise-bottom-sheet__content,
+.order-details-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-details-sheet.wise-bottom-sheet--page > .wise-bottom-sheet__header {
+  padding-top: calc(var(--size-104) - var(--size-4));
+}
+
+.order-details-sheet.wise-bottom-sheet--page > .wise-bottom-sheet__content {
+  flex: 1 0 auto;
+  padding: var(--size-32) 0 0;
+}
+
+.order-details-form {
+  flex: 1 0 auto;
+  gap: var(--size-16);
+}
+
+.order-details-form__body {
+  padding-inline: var(--size-16);
+}
+
+.order-details-form > .footer-bar {
+  margin-top: auto;
+  border-top: 0;
+  padding-block: var(--size-16) var(--standalone-bottom-controls, calc(var(--safe-bottom) + var(--size-16)));
+}
+
+html.keyboard-open .order-details-sheet {
+  bottom: var(--keyboard-height);
+}
+
+html.keyboard-open .order-details-form > .footer-bar {
+  padding-bottom: var(--size-16);
 }
 
 /* The three order confirmations share the same artwork position and two-action footer. */
