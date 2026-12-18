@@ -13,11 +13,7 @@ import { cardName, controlNames, controls, designs, enabled, person, purposeFor,
 export function BusinessHome() {
   const { viewer, pending, cards } = useBusiness()
   const routes = useRouteNavigation()
-  if (viewer === 'admin') {
-    return <Section>
-      <Button v2 size="lg" priority="primary" block onClick={() => routes?.navigate('card-types')}>Order a card</Button>
-    </Section>
-  }
+  if (viewer === 'admin') return null
   if (pending.length) return <Section><PendingCards /></Section>
   if (cards?.length) {
     return <Section>
