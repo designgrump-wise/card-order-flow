@@ -232,7 +232,8 @@ export function OrderFlow({ initialStep, onClose, openTab }: {
     stepKey: 'success',
     node: (
       <SuccessScreen
-        illustration={<Illustration name="check-mark" size="large" disablePadding className="order-success__check" />}
+        illustration="check-mark"
+        staticIllustration={<Illustration name="check-mark" size="large" disablePadding className="order-success__check" />}
         title={digitalOrder ? 'Your digital card is ready' : draft.replacing ? 'Replacement card ordered' : 'Physical card ordered'}
         body={digitalOrder
           ? 'Pay online now, or add your card to Apple Wallet to pay in shops.'

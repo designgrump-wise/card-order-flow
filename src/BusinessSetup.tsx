@@ -1,0 +1,155 @@
+import { CardContainer, Field, Input, List, ListItem } from '@transferwise/components'
+import { CardThumbnail } from '../components/CardThumbnail'
+import { GlassSwitch } from '../components/GlassSwitch'
+import { KeyValueRow } from '../components/KeyValueRow'
+import { OptionRow } from '../components/OptionRow'
+import { SheetSelect } from '../components/SheetSelect'
+import { useLanguage } from '../context/Language'
+import { usePrototypeNames } from '../context/PrototypeNames'
+import { useVisibleAccounts } from '../hooks/useAccountRegistry'
+import { LimitAmount, MonthlyLimit } from './Fields'
+import { validLimit } from './model.js'
+import {
+  controlNames, controls, designs, enabled, locked, team, typeName,
+  type Holder, type Setup, type Control,
+} from './business'
+
+type Editor = { setup: Setup; edit: (changes: Partial<Setup>) => void }
+
+export function ChooseHolder({ choose, self }: { choose: (holder: Holder) => void; self: () => void }) {
+  const { consumerName } = usePrototypeNames()
+  return (
+    <>
+      <h1 className="np-text-title-screen">Choose a cardholder</h1>
+      <CardContainer>
+        <h2 className="np-text-body-default">You</h2>
+        <List>
+          <OptionRow title={consumerName} media={<ListItem.AvatarView size={48} profileName={consumerName} />}
+            control={<ListItem.Navigation onClick={self} />} />
+        </List>
+      </CardContainer>
+      <CardContainer>
+        <h2 className="np-text-body-default">Your team</h2>
+        <p className="np-text-body-default">These team members have permission to pay by card.</p>
+        <List>
+          {team.map(({ id, name }) => <OptionRow key={id} title={name}
+            media={<ListItem.AvatarView size={48} profileName={name} />}
+            control={<ListItem.Navigation onClick={() => choose(id)} />} />)}
+        </List>
+      </CardContainer>
+    </>
+  )
+}
+
+export function CardSetup({ setup, edit }: Editor) {
+  const { tData } = useLanguage()
+  const group = useVisibleAccounts('business').find(account => account.subPageType === 'group-account')
+  const sources = group ? ['Current account', tData(group.nameKey)] : ['Current account']
+  const subscription = setup.kind === 'subscription'
+  return (
+    <>
+      <h1 className="np-text-title-screen">Set up the card</h1>
+      <CardContainer spotlight="active">
+        <SheetSelect<string> variant="sheet" name="purpose" label="What will the card be used for?"
+          options={[{ value: 'general', title: 'General spending' }, { value: 'subscription', title: 'Subscription' }]}
+          value={subscription ? 'subscription' : 'general'}
+          onChange={value => edit({ kind: value === 'subscription' ? 'subscription' : 'digital' })} />
+      </CardContainer>
+      <CardContainer spotlight="active">
+        <SheetSelect<string> variant="sheet" name="source" label="Spending from"
+          options={sources.map(title => ({ title, value: title }))} value={setup.source}
+          onChange={source => edit({ source })} />
+      </CardContainer>
+      <CardContainer spotlight="active">
+        <h2 className="np-text-body-default">Format</h2>
+        <List>
+          {(['digital', 'physical'] as const).map(kind => {
+            const disabled = subscription && kind === 'physical'
+            return <ListItem key={kind} title={typeName[kind]} disabled={disabled}
+              subtitle={disabled ? 'Unavailable for subscriptions' : kind === 'digital'
+                ? 'Best for online shopping and subscriptions' : 'Best for in-person spending and travel'}
+              control={<ListItem.Radio name="format" value={kind}
+                checked={kind === 'digital' ? setup.kind !== 'physical' : setup.kind === 'physical'}
+                onChange={() => { if (!subscription) edit({ kind }) }} />} />
+          })}
+        </List>
+      </CardContainer>
+      {setup.kind === 'physical' && <CardContainer spotlight="active">
+        <h2 className="np-text-body-default">Which designs can they choose from?</h2>
+        <List>
+          {designs.physical.map((design, index) => {
+            const allowed = setup.allowed.includes(index)
+            return <OptionRow key={index} title={design.name} subtitle={design.fee}
+              media={<CardThumbnail image={design.image} />}
+              control={<ListItem.Checkbox checked={allowed}
+                onChange={() => edit({ allowed: allowed ? setup.allowed.filter(i => i !== index) : [...setup.allowed, index] })} />} />
+          })}
+        </List>
+        {!setup.allowed.length && <p role="alert" className="np-text-body-default">Choose at least one design.</p>}
+      </CardContainer>}
+    </>
+  )
+}
+
+export function CardControls({ setup, edit }: Editor) {
+  function toggle(key: Control) {
+    const disabled = locked(setup.kind, key) ||
+      ((key === 'click' || key === 'insecure') && !enabled(setup, 'online'))
+    return <OptionRow key={key} title={controlNames[key]}
+      control={<GlassSwitch checked={enabled(setup, key)} aria-label={controlNames[key]}
+        disabled={disabled} onClick={() => edit({ switches: { ...setup.switches, [key]: !setup.switches[key] } })} />} />
+  }
+  return (
+    <>
+      <h1 className="np-text-title-screen">Set card controls</h1>
+      <CardContainer spotlight="active">
+        <Field label="Card label (optional)">
+          <Input type="text" maxLength={28} value={setup.label} onChange={e => edit({ label: e.target.value })} />
+        </Field>
+      </CardContainer>
+      {setup.kind === 'subscription' ? <CardContainer spotlight="active">
+        <h2 className="np-text-body-default">Spend limits</h2>
+        <SheetSelect<string> variant="sheet" name="vendor" label="Choose vendor"
+          value={setup.vendor} onChange={vendor => edit({ vendor })} placeholder="Select vendor"
+          options={['1Password', 'Adobe', 'Google Workspace', 'Slack'].map(title => ({ value: title, title }))} />
+        <SheetSelect<Setup['frequency']> variant="sheet" name="frequency" label="Frequency"
+          value={setup.frequency} onChange={frequency => edit({ frequency })}
+          options={[{ value: 'Monthly', title: 'Monthly' }, { value: 'Yearly', title: 'Yearly' }]} />
+        <LimitAmount amount={setup.subscriptionLimit} label="Limit in EUR" code="EUR"
+          change={subscriptionLimit => edit({ subscriptionLimit })} />
+        {!validLimit(setup.subscriptionLimit) && <p className="np-text-body-default" role="alert">Enter a positive amount.</p>}
+      </CardContainer> : <CardContainer spotlight="active">
+        <List>
+          <OptionRow title="Set a spending limit" control={<GlassSwitch aria-label="Set a spending limit"
+            checked={setup.limited} onClick={() => edit({ limited: !setup.limited })} />} />
+        </List>
+        {setup.limited && <MonthlyLimit amount={setup.amount} change={amount => edit({ amount })} />}
+        {setup.limited && setup.amount && !validLimit(setup.amount) &&
+          <p className="np-text-body-default" role="alert">Enter a positive amount with up to 2 decimal places.</p>}
+      </CardContainer>}
+      <CardContainer spotlight="active">
+        <h2 className="np-text-body-default">Card controls</h2>
+        <List>{controls.slice(0, 3).map(toggle)}</List>
+      </CardContainer>
+      <CardContainer spotlight="active">
+        <h2 className="np-text-body-default">Advanced controls</h2>
+        <List>{controls.slice(3).map(toggle)}</List>
+      </CardContainer>
+    </>
+  )
+}
+
+export function DeliveryOptions({ setup, edit, changeAddress }: Editor & { changeAddress: () => void }) {
+  return (
+    <>
+      <h1 className="np-text-title-screen">Where shall we send the card?</h1>
+      <CardContainer spotlight="active" className="order-card">
+        <KeyValueRow label="Delivery address" value={Object.values(setup.address).join(', ')}
+          action={{ label: 'Edit', onClick: changeAddress }} />
+        <SheetSelect<Setup['delivery']> variant="sheet" name="delivery" label="Delivery method"
+          value={setup.delivery} onChange={delivery => edit({ delivery })}
+          options={[{ value: 'Standard post', title: 'Standard post · Free' }, { value: 'Express', title: 'Express · 4.99 GBP' }]} />
+      </CardContainer>
+    </>
+  )
+}
